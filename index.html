@@ -92,7 +92,7 @@ dt{color:var(--mut)}dd{margin:0;text-align:end;font-weight:600}
 .it li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .it b:nth-child(2){text-align:end}.it span{grid-column:1/-1;font-size:14px;color:var(--mut)}
 #login{max-width:420px;padding-top:12vh;display:grid;gap:8px}#login h1{font-size:30px;margin-bottom:12px}#login button{background:var(--acc);color:#10223a;margin-top:8px}#err{color:var(--late);min-height:24px;margin:0}#out,.hb .ins{padding:0;text-decoration:underline;font-size:14px}.hb{display:flex;gap:20px}#login .ins{background:none;border:1px solid var(--line);color:var(--ink)}#how{border:0;border-radius:14px;max-width:min(420px,calc(100% - 32px));background:var(--bg);color:var(--ink);padding:18px}#how::backdrop{background:#0b1726b3}#how h2{margin:0;font-size:20px}#how li{margin:8px 0}#how button{background:var(--acc);color:#10223a;width:100%}
-[hidden]{display:none!important}
+[hidden],.isrep .nr{display:none!important}
 #form{padding:16px 0 0;display:grid;gap:16px}
 fieldset{align-content:start;border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
@@ -137,21 +137,21 @@ legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
       <div class="w2 an"><span id="an" aria-live="polite"></span><button id="aclr">إلغاء الاختيار</button></div>
       <div id="al" class="w2"></div>
     </fieldset>
-    <fieldset><legend>الكشف</legend>
+    <fieldset class="nr"><legend>الكشف</legend>
       <label class="l">من تاريخ<input type="date" id="from"></label>
       <label class="l">إلى تاريخ<input type="date" id="to"></label>
       <label class="l w2">حساب المندوب<select id="rep"></select></label>
       <label class="l w2">مشروع الفاتورة الرئيسي<select id="proj"></select></label>
     </fieldset>
     <fieldset><legend>فلترة الحسابات</legend>
-      <details class="w2" id="xp"><summary>كل المشاريع عدا: <b id="xn"></b></summary><div id="xl"></div></details>
+      <details class="w2 nr" id="xp"><summary>كل المشاريع عدا: <b id="xn"></b></summary><div id="xl"></div></details>
       <label class="l">المسلك<select id="path"></select></label>
       <label class="l">الشارع<select id="street"></select></label>
       <label class="l">المنطقة<select id="area"></select></label>
       <label class="l">المالك<select id="owner"></select></label>
-      <label class="l">الشروحات 2<select id="n2"></select></label>
-      <label class="l">الشروحات 3<select id="n3"></select></label>
-      <label class="l">الشروحات 4<select id="n4"></select></label>
+      <label class="l nr">الشروحات 2<select id="n2"></select></label>
+      <label class="l nr">الشروحات 3<select id="n3"></select></label>
+      <label class="l nr">الشروحات 4<select id="n4"></select></label>
     </fieldset>
     <fieldset><legend>الفواتير المطلوبة</legend>
       <label class="ck"><input type="checkbox" id="debit">المدينة</label>
@@ -203,6 +203,8 @@ const FIL={q:'',from:'',to:'',rep:'',proj:'',xproj:[],path:'',street:'',area:'',
 const DEF={...FIL,mode:'due',sort:'bay',term:'0',p:[30,60,90,120],cols:['kind','no','ph','total','ret','paid','rest','date','bal','last','rep','area','street','proj','age','cum'],v:'inv'};
 const KEEP=['mode','sort','term','p','cols','v'];
 let stamp='';
+let myRep='';// اسم المندوب إذا الداخل مندوب، فاضي للمدير
+const asRep=n=>{myRep=n;document.body.classList.toggle('isrep',!!n)};
 let S=structuredClone(DEF),rows=null,shown=100,msgs=[],refs=[],ages=[],cur=[];
 const data=()=>rows||[];
 // إذا البيان مسجل الاستحقاق بنفس يوم الفاتورة، نضيف مدة السداد اللي يختارها المستخدم
@@ -255,7 +257,7 @@ function accList(all){const m=new Map();for(const r of all)m.has(akey(r))||m.set
   $('al').querySelectorAll('input').forEach(e=>e.checked=S.acc.includes('\n'+e.value+'\n'));
   const n=accN();$('an').textContent=n?plural(n,'حساب واحد مختار','حسابين مختارين','حسابات مختارة','حساب مختار'):'كل الحسابات';$('aclr').hidden=!n}
 function view(on){$('setup').hidden=on;$('rpt').hidden=!on;document.querySelector('.sum').hidden=!on;scrollTo(0,0)}
-function chosen(acc){const o=[];if(S.acc&&!acc){const n=[...new Map(data().filter(r=>S.acc.includes('\n'+akey(r)+'\n')).map(r=>[akey(r),r.ph])).values()];o.push(n.length>3?plural(n.length,'','','حسابات','حساب'):n.join('، '))}
+function chosen(acc){const o=myRep?['المندوب: '+myRep]:[];if(S.acc&&!acc){const n=[...new Map(data().filter(r=>S.acc.includes('\n'+akey(r)+'\n')).map(r=>[akey(r),r.ph])).values()];o.push(n.length>3?plural(n.length,'','','حسابات','حساب'):n.join('، '))}
   for(const k in SEL)if(S[k])o.push($(k).closest('label').firstChild.textContent.trim()+': '+(S[k]===NONE?SEL[k][1]:S[k]));
   if(S.xproj.length)o.push('كل المشاريع عدا: '+xNames());
   if(S.age)o.push('عمر الدين: '+ages.find(a=>a[0]===S.age)[1]);if(S.debit!==S.credit)o.push(S.debit?'المدينة فقط':'الدائنة فقط');if(S.q&&!acc)o.push('بحث: '+S.q);return o}
@@ -393,7 +395,7 @@ function invPdf(){const {r,l,x}=open1,C=lineCols(l),h=invHead(r,x).slice(1).filt
 $('inv').addEventListener('click',e=>{if(e.target===$('inv'))$('inv').close()});
 $('inv').addEventListener('close',()=>{open1=null;$('inv').innerHTML=''});
 const set=o=>{Object.assign(S,o);shown=100;draw()};
-$('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
+$('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck${/^n\d/.test(c[0])?' nr':''}"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
 for(const k of ['q','from',...Object.keys(SEL),'sort','term'])$(k).addEventListener('input',e=>set({[k]:e.target.value,...(k==='proj'&&e.target.value?{xproj:[]}:{})}));
 // الاستثناء عكس اختيار مشروع واحد، فواحد منهم يلغي الثاني
 $('xl').addEventListener('change',()=>set({proj:'',xproj:[...$('xl').querySelectorAll('input:checked')].map(e=>e.value)}));
@@ -436,13 +438,16 @@ async function auth(type,body){const r=await fetch(API+'/auth/v1/token?grant_typ
 async function get(path){if(Date.now()>ses.t)await auth('refresh_token',{refresh_token:ses.r});
   const r=await fetch(API+'/rest/v1/'+path,{headers:{apikey:KEY,Authorization:'Bearer '+ses.a}});if(!r.ok){const e=Error('get');e.status=r.status;throw e}return r.json()}
 function gate(on){$('login').hidden=!on;$('app').hidden=on}
-function leave(msg){keep(null);rows=null;stamp='';$('inv').close();$('aq').value='';set({...FIL});view(false);gate(true);$('err').textContent=msg||''}
+function leave(msg){keep(null);rows=null;stamp='';$('inv').close();$('aq').value='';asRep('');set({...FIL});view(false);gate(true);$('err').textContent=msg||''}
 const LIST='id,kind,invoice_no,doc_no,order_no,customer_id,customer,area,street,path,owner,note2,note3,note4,phone,rep,project,items,qty,balance,last_pay,last_pay_date,memo,currency,total,paid,returned,remaining,inv_date,due_date,needs_check';
 fetchLines=async r=>(await get('invoices?select=lines,extra&id=eq.'+r.id))[0];
 const n1=v=>v==null?null:+v;
 async function load(){try{
+    const me=(await get('app_users?select=name,role'))[0];
     const all=[];for(let i=0;;i+=1000){const p=await get('invoices?select='+LIST+'&order=id&limit=1000&offset='+i);all.push(...p);if(p.length<1000)break}
     const st=(await get('sync_state?select=updated_at'))[0];
+    // تحديد الفواتير من السيرفر نفسه (RLS). هنا نرتب الواجهة بس
+    asRep(me?.role==='rep'?me.name:'');if(myRep)Object.assign(S,{from:'',to:'',rep:'',proj:'',xproj:[],n2:'',n3:'',n4:'',cols:S.cols.filter(c=>!/^n[2-4]/.test(c))});
     // مثل البيان: الزبون اللي رصيده صفر ما يطلع بالكشف
     rows=all.filter(r=>r.balance==null||+r.balance!==0).map(r=>({id:r.id,kind:r.kind,no:r.invoice_no,doc:r.doc_no,ord:r.order_no,cid:r.customer_id,ph:r.customer,area:r.area,street:r.street,path:r.path,owner:r.owner,n2:r.note2,n3:r.note3,n4:r.note4,tel:r.phone,rep:r.rep,proj:r.project,items:n1(r.items),qty:n1(r.qty),bal:n1(r.balance),lp:n1(r.last_pay),lpd:dn(r.last_pay_date),memo:r.memo,cur:r.currency,total:+r.total,paid:+r.paid,ret:+r.returned,rest:+r.remaining,date:dn(r.inv_date),due:dn(r.due_date),chk:r.needs_check}));
     stamp=st?'آخر تحديث من البيان: '+new Date(st.updated_at).toLocaleString('ar-IQ',{dateStyle:'medium',timeStyle:'short'}):'بعدها ما وصلت فواتير من البيان.';
