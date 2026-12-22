@@ -34,7 +34,7 @@ h1{margin:0;font-size:20px;line-height:1.3}
 #ages span:last-child{text-align:end;font-weight:800}
 @media(min-width:680px){.sum{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center}}
 input,select{width:100%;font-size:16px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
-select.on{border:2px solid var(--late);font-weight:700}
+select.on,#xp.on{border:2px solid var(--late);font-weight:700}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs button{border-radius:0;border-bottom:3px solid transparent;color:var(--mut)}
 .tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--ink)}
@@ -106,6 +106,7 @@ legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
 #al{max-height:min(320px,45vh);overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 12px}
 #al .ck{border-bottom:1px solid var(--line)}#al .ck:last-child{border:0}#al .ck span{color:var(--mut);font-size:14px;margin-inline-start:auto}
 #al .no{padding:14px 0;margin:0}
+#xp{border:1px solid var(--line);border-radius:10px;padding:0 12px}#xp summary{display:block;cursor:pointer;padding:11px 0;font-size:15px}#xp summary::after{content:'▾';float:inline-end;color:var(--mut)}#xp[open] summary::after{content:'▴'}#xp .ck{border-top:1px solid var(--line)}#xl{max-height:300px;overflow:auto}
 .chg{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:6px 14px;margin-top:14px}.chg button{border:1px solid var(--line);flex:none;background:var(--bg)}
 .go{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0;z-index:2}.go button{flex:1;border:1px solid var(--line)}.go #go{background:var(--acc);color:#10223a;flex:2;border-color:var(--acc)}
 #q{margin-top:10px}.tabs{margin-top:10px}
@@ -143,6 +144,7 @@ legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
       <label class="l w2">مشروع الفاتورة الرئيسي<select id="proj"></select></label>
     </fieldset>
     <fieldset><legend>فلترة الحسابات</legend>
+      <details class="w2" id="xp"><summary>كل المشاريع عدا: <b id="xn"></b></summary><div id="xl"></div></details>
       <label class="l">المسلك<select id="path"></select></label>
       <label class="l">الشارع<select id="street"></select></label>
       <label class="l">المنطقة<select id="area"></select></label>
@@ -197,7 +199,7 @@ const dn=t=>{if(!t)return null;const [y,m,d]=t.split('-');return Date.UTC(y,m-1,
 const iso=n=>new Date(n*DAY).toISOString().slice(0,10);
 const SEL={rep:['كل المندوبين','بدون مندوب'],proj:['كل المشاريع','بدون مشروع'],path:['الكل','بدون مسلك'],street:['الكل','بدون شارع'],area:['الكل','بدون منطقة'],owner:['الكل','غير مسجل'],n2:['الكل','غير مسجل'],n3:['الكل','غير مسجل'],n4:['الكل','غير مسجل']},NONE='-';
 const COL=[['kind','نوع الفاتورة',r=>r.kind===2?'مرتجع بيع':'بيع'],['doc','رقم الوثيقة',r=>r.doc],['no','الرقم المتسلسل',r=>r.no],['ord','رقم الطلبية',r=>r.ord],['ph','الحساب',r=>r.ph],['total','القيمة',r=>iqd(r.total)],['ret','المردود',r=>iqd(r.ret||0)],['paid','المدفوع',r=>iqd(r.paid||0)],['rest','المتبقي للدفع',r=>iqd(r.rest)],['items','عدد البنود',r=>r.items==null?'':num(r.items)],['qty','الكمية',r=>r.qty==null?'':num(r.qty)],['date','التاريخ',r=>dt(r.date)],['due','تاريخ الاستحقاق',r=>dt(due(r))],['bal','الرصيد النهائي',r=>r.bal==null?'':iqd(r.bal)],['last','آخر دفعة وتاريخها',r=>r.lp?iqd(r.lp)+'، '+dt(r.lpd):''],['memo','شرح الفاتورة',r=>r.memo],['cur','عملة الفاتورة',r=>r.cur||'دينار'],['age','عمر الفاتورة',r=>days(Math.max(0,upto()-r.date))],['cum','المجموع التراكمي',r=>iqd(r.cum)],['proj','المشروع الرئيسي في الفاتورة',r=>r.proj],['rep','المندوب',r=>r.rep],['area','المنطقة',r=>r.area],['street','الشارع',r=>r.street],['path','المسلك',r=>r.path],['owner','المالك',r=>r.owner],['n2','الشروحات 2',r=>r.n2],['n3','الشروحات 3',r=>r.n3],['n4','الشروحات 4',r=>r.n4]];
-const FIL={q:'',from:'',to:'',rep:'',proj:'',path:'',street:'',area:'',owner:'',n2:'',n3:'',n4:'',acc:'',debit:false,credit:false,age:''};
+const FIL={q:'',from:'',to:'',rep:'',proj:'',xproj:[],path:'',street:'',area:'',owner:'',n2:'',n3:'',n4:'',acc:'',debit:false,credit:false,age:''};
 const DEF={...FIL,mode:'due',sort:'bay',term:'0',p:[30,60,90,120],cols:['kind','no','ph','total','ret','paid','rest','date','bal','last','rep','area','street','proj','age','cum'],v:'inv'};
 const KEEP=['mode','sort','term','p','cols','v'];
 let stamp='';
@@ -213,9 +215,11 @@ const akey=r=>String(r.cid??r.ph),accN=()=>S.acc?S.acc.trim().split('\n').length
 function base(){const q=norm(S.q),f=dn(S.from),t=upto();return data().filter(r=>
   (f==null||r.date==null||r.date>=f)&&(r.date==null||r.date<=t)&&(S.mode==='all'||due(r)<=t)
   &&Object.keys(SEL).every(k=>!S[k]||(S[k]===NONE?!r[k]:r[k]===S[k]))
+  &&!S.xproj.includes(r.proj||NONE)
   &&(!S.acc||S.acc.includes('\n'+akey(r)+'\n'))
   &&(S.debit===S.credit||(S.debit?r.rest>0:r.rest<0))
   &&(!q||norm([r.ph,r.no,r.doc].join(' ')).includes(q)))}
+const xNames=()=>S.xproj.map(x=>x===NONE?SEL.proj[1]:x).join('، ');
 const state=l=>l>0?`<span class="late">عمرها ${days(l)}</span>`:l===0?'<span class="late">تستحق اليوم</span>':`<span>باقي ${days(-l)}</span>`;
 function groups(l,key){const m=new Map();for(const r of l){const k=key(r);m.has(k)?m.get(k).push(r):m.set(k,[r])}return [...m.values()]}
 const byAcc=l=>groups(l,r=>r.cid??r.ph+'|'+r.area);
@@ -253,6 +257,7 @@ function accList(all){const m=new Map();for(const r of all)m.has(akey(r))||m.set
 function view(on){$('setup').hidden=on;$('rpt').hidden=!on;document.querySelector('.sum').hidden=!on;scrollTo(0,0)}
 function chosen(acc){const o=[];if(S.acc&&!acc){const n=[...new Map(data().filter(r=>S.acc.includes('\n'+akey(r)+'\n')).map(r=>[akey(r),r.ph])).values()];o.push(n.length>3?plural(n.length,'','','حسابات','حساب'):n.join('، '))}
   for(const k in SEL)if(S[k])o.push($(k).closest('label').firstChild.textContent.trim()+': '+(S[k]===NONE?SEL[k][1]:S[k]));
+  if(S.xproj.length)o.push('كل المشاريع عدا: '+xNames());
   if(S.age)o.push('عمر الدين: '+ages.find(a=>a[0]===S.age)[1]);if(S.debit!==S.credit)o.push(S.debit?'المدينة فقط':'الدائنة فقط');if(S.q&&!acc)o.push('بحث: '+S.q);return o}
 function draw(){
   msgs=[];refs=[];const all=data();ages=mkAges();if(S.age&&!ages.some(a=>a[0]===S.age))S.age='';
@@ -260,6 +265,9 @@ function draw(){
     if(S[k]&&S[k]!==NONE&&!u.includes(S[k])||S[k]===NONE&&!none)S[k]='';
     const e=$(k);e.innerHTML=u.length?`<option value="">${SEL[k][0]}</option>`+u.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')+(none?`<option value="${NONE}">${SEL[k][1]}</option>`:''):'<option value="">فارغ بالبيان</option>';
     e.disabled=!u.length;e.value=S[k];e.classList.toggle('on',!!S[k])}
+  {const u=[...new Set(all.map(r=>r.proj||NONE))].sort((a,b)=>(a===NONE)-(b===NONE)||cmp(a,b)),h=u.map(v=>`<label class="ck"><input type="checkbox" value="${esc(v)}">${esc(v===NONE?SEL.proj[1]:v)}</label>`).join('');
+    S.xproj=S.xproj.filter(x=>u.includes(x));if($('xl').dataset.h!==h){$('xl').innerHTML=h;$('xl').dataset.h=h}
+    $('xl').querySelectorAll('input').forEach(e=>e.checked=S.xproj.includes(e.value));$('xn').textContent=xNames()||'ماكو استثناء';$('xp').classList.toggle('on',!!S.xproj.length)}
   for(const k of ['q','from','sort','term'])if($(k).value!==S[k])$(k).value=S[k];
   const to=S.to||iso(today());if($('to').value!==to)$('to').value=to;
   $('debit').checked=S.debit;$('credit').checked=S.credit;$('m-'+S.mode).checked=true;
@@ -386,7 +394,9 @@ $('inv').addEventListener('click',e=>{if(e.target===$('inv'))$('inv').close()});
 $('inv').addEventListener('close',()=>{open1=null;$('inv').innerHTML=''});
 const set=o=>{Object.assign(S,o);shown=100;draw()};
 $('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
-for(const k of ['q','from',...Object.keys(SEL),'sort','term'])$(k).addEventListener('input',e=>set({[k]:e.target.value}));
+for(const k of ['q','from',...Object.keys(SEL),'sort','term'])$(k).addEventListener('input',e=>set({[k]:e.target.value,...(k==='proj'&&e.target.value?{xproj:[]}:{})}));
+// الاستثناء عكس اختيار مشروع واحد، فواحد منهم يلغي الثاني
+$('xl').addEventListener('change',()=>set({proj:'',xproj:[...$('xl').querySelectorAll('input:checked')].map(e=>e.value)}));
 $('to').addEventListener('input',e=>set({to:e.target.value===iso(today())?'':e.target.value}));
 for(const k of ['debit','credit'])$(k).addEventListener('change',e=>set({[k]:e.target.checked}));
 for(const k of ['due','all'])$('m-'+k).addEventListener('change',()=>set({mode:k}));
