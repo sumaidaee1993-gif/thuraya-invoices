@@ -78,7 +78,9 @@ dt{color:var(--mut)}dd{margin:0;text-align:end;font-weight:600}
 .tw th{white-space:normal}.tw td.wr{white-space:normal;min-width:88px}.tw .ret td{color:var(--late)}
 .tw th{position:sticky;top:0;background:var(--band);color:var(--bandink);z-index:1}
 .tw tbody tr:nth-child(even){background:var(--card)}.tw tfoot td{position:sticky;bottom:0;background:var(--track);font-weight:800}
-.tw .lk{min-height:32px;font-size:14px;margin-inline-end:12px}
+.tw .lk{min-height:32px;font-size:14px}.tw tr[data-inv]{cursor:pointer}
+#list .tw :is(th,td):first-child{position:sticky;inset-inline-start:0;background:var(--band);color:var(--bandink)}#list .tw th:first-child{z-index:2}#list .tw td:first-child .lk{color:inherit;font-weight:700}
+@media(min-width:900px) and (pointer:coarse){.tw .lk{min-height:48px;min-width:56px;font-size:19px}}
 @media(min-width:900px){#inv{width:min(1180px,calc(100% - 48px))!important}#inv .tw{width:100%;max-height:none;margin-bottom:14px}#inv .f{grid-template-columns:repeat(4,minmax(0,1fr))}.tot{max-width:460px}}
 #inv{width:min(720px,100%);max-width:100%;max-height:100dvh;margin:auto;padding:0;border:0;border-radius:14px;background:var(--bg);color:var(--ink)}
 #inv::backdrop{background:#0b1726b3}
@@ -233,7 +235,7 @@ const REP=[['kind','النوع',kindT],['doc','رقم الوثيقة',r=>r.doc],
 const fields=k=>REP.filter(c=>k.includes(c[0])),TXT=['ph','memo','proj','rep','area','street','path','owner','n2','n3','n4'];
 const totals=l=>({total:num(l.reduce((a,r)=>a+r.total,0)),ret:num(l.reduce((a,r)=>a+(r.ret||0),0)),paid:num(l.reduce((a,r)=>a+(r.paid||0),0)),rest:num(sum(l))});
 function grid(o,l){const C=fields(S.cols),T=totals(l),v=(c,r)=>c[2](r)??'';
-  return `<div class="tw" tabindex="0" role="region" aria-label="جدول الكشف"><table><thead><tr><th>ت</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}<th>الفاتورة</th></tr></thead><tbody>${o.map((r,i)=>`<tr${r.kind===2?' class="ret"':''}><td>${i+1}</td>${C.map(c=>`<td${TXT.includes(c[0])?' class="wr"':''}><bdi>${esc(v(c,r))}</bdi></td>`).join('')}<td><button class="lk" data-inv="${refs.push(r)-1}">فتح</button>${r.chk?'<span class="late" title="مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان">دقق الرصيد</span>':''}</td></tr>`).join('')}</tbody><tfoot><tr><td></td>${C.map((c,i)=>`<td>${T[c[0]]||(i?'':'المجموع')}</td>`).join('')}<td></td></tr></tfoot></table></div>`}
+  return `<div class="tw" tabindex="0" role="region" aria-label="جدول الكشف"><table><thead><tr><th>الفاتورة</th><th>ت</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${o.map((r,i)=>{const k=refs.push(r)-1;return `<tr data-inv="${k}"${r.kind===2?' class="ret"':''}><td><button class="lk" data-inv="${k}">فتح</button>${r.chk?'<br><span class="late" title="مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان">دقق الرصيد</span>':''}</td><td>${i+1}</td>${C.map(c=>`<td${TXT.includes(c[0])?' class="wr"':''}><bdi>${esc(v(c,r))}</bdi></td>`).join('')}</tr>`}).join('')}</tbody><tfoot><tr><td></td><td></td>${C.map((c,i)=>`<td>${T[c[0]]||(i?'':'المجموع')}</td>`).join('')}</tr></tfoot></table></div>`}
 const card=r=>`<details class="c" open><summary><b>${esc(r.ph)}</b><b>${num(r.rest)}</b><span>${sub(r.no&&'رقم '+r.no,r.area,r.rep)}</span>${state(late(r))}</summary><div class="d"><dl class="f">${picked().map(c=>`<div><dt>${c[1]}</dt><dd>${esc(c[2](r)||'—')}</dd></div>`).join('')}</dl>${warn([r])}${acts([r],true)}</div></details>`;
 const phCard=l=>{l.sort(ORD.due);return `<details class="c"><summary><b>${esc(l[0].ph)}</b><b>${num(sum(l))}</b><span>${sub(l[0].area,invs(l.length))}</span>${state(late(l[0]))}</summary><div class="d"><dl>${l.map(r=>`<dt><button class="lk" data-inv="${refs.push(r)-1}">${esc(r.no?'فاتورة '+r.no:'فتح الفاتورة')}</button><br>${esc(r.proj||'')}</dt><dd>${iqd(r.rest)}<br>${state(late(r))}</dd>`).join('')}${l[0].bal!=null&&S.cols.includes('bal')?`<dt>الرصيد النهائي</dt><dd>${iqd(l[0].bal)}</dd>`:''}${l[0].lp&&S.cols.includes('last')?`<dt>آخر دفعة وتاريخها</dt><dd>${iqd(l[0].lp)}، ${dt(l[0].lpd)}</dd>`:''}</dl>${warn(l)}${acts(l)}</div></details>`};
 function mkAges(){const p=[...S.p].sort((a,b)=>a-b),n=p.length;const o=[['x','أكثر من '+p[n-1]+' يوم',l=>l>p[n-1]]];
@@ -282,11 +284,11 @@ function draw(){
   try{localStorage.setItem('due_view4',JSON.stringify(Object.fromEntries(KEEP.map(k=>[k,S[k]]))))}catch(e){}
 }
 // ملف PDF: نرسم الصفحات على canvas حتى الحروف العربية تطلع صحيحة، ونحط كل صفحة صورة JPEG داخل الملف
-const FF='Cairo,Tahoma,sans-serif',SHOP='مذخر أدوية الثريا',HEAD=['أدوية، مواد تجميل، مستلزمات طبية','بعقوبة، 7 نيسان، قرب مركز صحي حي المصطفى'],TEL=['07709643219','07731942196'];
+const FF='Cairo,Tahoma,sans-serif',SHOP='مذخر أدوية الثريا',TEL='07709643219';
 let logo=null;{const i=new Image();i.onload=()=>logo=i;i.src='logo.png'}
 for(const w of [400,700])document.fonts?.load(w+' 20px Cairo','كشف').catch(()=>{});
 const cell=v=>String(v??'').replaceAll(' د.ع','').trim();
-function mkPdf({title,meta,cols,rows,foot,totals,all:every}){
+function mkPdf({title,who,info=[],notes=[],cols,rows,foot,totals,all:every}){
   rows=rows.map(r=>r.map(cell));foot=foot?.map(cell);
   const keep=cols.map((c,i)=>i).filter(i=>every||rows.some(r=>r[i]&&r[i]!=='—'));cols=keep.map(i=>cols[i]);rows=rows.map(r=>keep.map(i=>r[i]));foot=foot&&keep.map(i=>foot[i]);
   const cv=document.createElement('canvas'),g=cv.getContext('2d'),M=56,P=9,all=[cols,...rows,...(foot?[foot]:[])];
@@ -311,9 +313,19 @@ function mkPdf({title,meta,cols,rows,foot,totals,all:every}){
   const end=()=>{font(16);g.fillStyle='#4d6178';text(SHOP+'، '+dt(today()),W-M,H-28);g.direction='rtl';g.textAlign='left';g.fillText('صفحة '+(pages.length+1),M,H-28);
     const b=atob(cv.toDataURL('image/jpeg',.86).split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);pages.push(u)};
   cv.width=W;cv.height=H;start();
-  g.fillStyle='#10223a';font(38,1);text(SHOP,W-M,y+32);font(20);text(HEAD[0],W-M,y+68);text(HEAD[1],W-M,y+98);text('واتساب '+TEL[0]+'، هاتف '+TEL[1],W-M,y+128);
-  if(logo){const h=134,k=h/logo.height;g.drawImage(logo,M,y-4,logo.width*k,h)}y+=146;g.fillRect(M,y,room,2);y+=14;font(30,1);text(title,W-M,y+28);y+=48;
-  font(20);for(const m of meta.filter(Boolean))for(const l of wrap(m,room,3)){text(l,W-M,y+18);y+=32}y+=12;
+  // الرأس: الشعار وبجانبه الاسم والرقم، وعنوان الورقة بالجهة الثانية
+  const LG=116;let hx=W-M;if(logo){const k=logo.width*LG/logo.height;g.drawImage(logo,hx-k,y,k,LG);hx-=k+22}
+  g.fillStyle='#10223a';font(42,1);text(SHOP,hx,y+54);font(24);text(TEL,hx,y+96);
+  font(30,1);g.direction='rtl';g.textAlign='left';g.fillText(title,M,y+68);y+=LG+16;g.fillStyle='#123a5c';g.fillRect(M,y,room,3);y+=20;
+  // خانة التفاصيل: اسم الحساب كبير، والباقي بخط أصغر مرتب بأعمدة
+  const I=18,n=W>H?5:4,cw=(room-2*I)/n,its=info.filter(a=>a[1]),cells=its.map(([k,v])=>{font(19);return [k,wrap(String(v),cw-14,2)]}),lines=[];
+  for(let i=0;i<cells.length;i+=n)lines.push(cells.slice(i,i+n));
+  const hs=lines.map(r=>34+26*Math.max(...r.map(c=>c[1].length)));font(18);const nl=notes.filter(Boolean).flatMap(m=>wrap(m,room-2*I,3));
+  font(34,1);const nm=who?wrap(who,room-2*I,2):[],bh=2*I-4+nm.length*48+hs.reduce((a,b)=>a+b,0)+nl.length*28;
+  g.fillStyle='#f1f7fb';g.fillRect(M,y,room,bh);g.strokeStyle='#b9cddd';g.strokeRect(M+.5,y+.5,room-1,bh-1);let yy=y+I-2;
+  g.fillStyle='#10223a';nm.forEach(l=>{font(34,1);text(l,W-M-I,yy+34);yy+=48});
+  lines.forEach((r,j)=>{r.forEach(([k,v],i)=>{const x=W-M-I-i*cw;g.fillStyle='#4d6178';font(16);text(k,x,yy+18);g.fillStyle='#10223a';font(19);v.forEach((l,q)=>text(l,x,yy+42+q*26))});yy+=hs[j]});
+  font(18);nl.forEach(l=>{text(l,W-M-I,yy+20);yy+=28});y+=bh+18;
   const hd=row(cols,'h'),bottom=H-60;put(hd);
   rows.forEach((r,n)=>{const q=row(r);if(y+q.h>bottom){end();start();put(hd)}put(q,n)});
   if(foot){const q=row(foot,'f');if(y+q.h>bottom){end();start();put(hd)}put(q)}
@@ -335,18 +347,18 @@ async function out(blob,name,send){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
   toast(send?'هذا المتصفح ما يدعم الإرسال، فانحفظ الملف وتكدر ترسله من التنزيلات':'انحفظ الملف بالتنزيلات')}
 function report(l,v){
-  const acc=v==='acc',meta=[acc?sub1(l[0].ph,l[0].area,l[0].street):'',(S.from?'من تاريخ '+dt(dn(S.from))+' ':'')+'إلى تاريخ '+dt(upto())+'، '+(S.mode==='all'?'الفواتير غير المدفوعة':'الفواتير المستحقة'),chosen(acc).join('، '),
-    (acc?'':phs(byAcc(l).length)+'، ')+invs(l.length)+'، المتبقي '+iqd(sum(l))+'. المبالغ بالدينار العراقي.'];
-  if(!acc)meta.push(ages.map(a=>[a[1],sum(l.filter(r=>a[2](late(r))))]).filter(a=>a[1]).map(a=>a[0]+': '+num(a[1])).join('، '));
+  const acc=v==='acc',one=byAcc(l).length===1,who=one?l[0].ph:'',notes=[chosen(acc).join('، ')],
+    info=[one&&['المنطقة',sub1(l[0].area,l[0].street)],S.from&&['من تاريخ',dt(dn(S.from))],['إلى تاريخ',dt(upto())],['نوع الكشف',S.mode==='all'?'الفواتير غير المدفوعة':'الفواتير المستحقة'],!one&&['الحسابات',phs(byAcc(l).length)],['عدد الفواتير',invs(l.length)],['المتبقي',iqd(sum(l))]].filter(Boolean);
+  if(!acc)info.push(...ages.map(a=>[a[1],num(sum(l.filter(r=>a[2](late(r)))))]).filter(a=>a[1]!=='0'));
   if(v==='ph'){const g=byAcc(l).map(x=>[...x].sort(ORD.due));g.sort((a,b)=>S.sort==='big'?sum(b)-sum(a):ORD[S.sort](a[0],b[0]));
-    return mkPdf({title:'كشف الفواتير المستحقة، إجمالي',meta,cols:['ت','الحساب','المنطقة','الشارع','عدد الفواتير','المتبقي','عمر أقدم فاتورة','الرصيد النهائي'],
+    return mkPdf({title:'كشف الفواتير المستحقة، إجمالي',who,info,notes,cols:['ت','الحساب','المنطقة','الشارع','عدد الفواتير','المتبقي','عمر أقدم فاتورة','الرصيد النهائي'],
       rows:g.map((x,i)=>[i+1,x[0].ph,x[0].area,x[0].street,x.length,num(sum(x)),days(Math.max(0,upto()-x[0].date)),x[0].bal==null?'':num(x[0].bal)]),foot:['','المجموع','','',l.length,num(sum(l)),'','']})}
   if(v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>sum(b)-sum(a));
-    return mkPdf({title:'كشف الفواتير المستحقة حسب المناطق',meta,cols:['ت','المنطقة','عدد الصيدليات','عدد الفواتير','المتبقي'],rows:g.map((x,i)=>[i+1,x[0].area||'بدون منطقة',byAcc(x).length,x.length,num(sum(x))]),foot:['','المجموع',byAcc(l).length,l.length,num(sum(l))]})}
+    return mkPdf({title:'كشف الفواتير المستحقة حسب المناطق',who,info,notes,cols:['ت','المنطقة','عدد الصيدليات','عدد الفواتير','المتبقي'],rows:g.map((x,i)=>[i+1,x[0].area||'بدون منطقة',byAcc(x).length,x.length,num(sum(x))]),foot:['','المجموع',byAcc(l).length,l.length,num(sum(l))]})}
   const o=[...l].sort(ORD[acc?'date':S.sort]);let c=0;o.forEach(r=>r.cum=c+=r.rest);
   const k=acc?['kind','no','date','total','ret','paid','rest','age','cum']:S.cols,C=fields(k.length?k:['ph','rest']);
   const T=totals(o);
-  return mkPdf({all:!acc,title:acc?'كشف حساب الفواتير':'كشف الفواتير المستحقة',meta,cols:['ت',...C.map(x=>x[1])],rows:o.map((r,i)=>[i+1,...C.map(x=>x[2](r)??'')]),foot:['',...C.map((x,i)=>T[x[0]]||(i?'':'المجموع'))]})}
+  return mkPdf({all:!acc,title:acc?'كشف حساب الفواتير':'كشف الفواتير المستحقة',who,info,notes,cols:['ت',...C.map(x=>x[1])],rows:o.map((r,i)=>[i+1,...C.map(x=>x[2](r)??'')]),foot:['',...C.map((x,i)=>T[x[0]]||(i?'':'المجموع'))]})}
 const sub1=(...a)=>a.filter(Boolean).join('، ');
 // مواد الفاتورة lines: [{name,unit,qty,bonus,price,total,exp,batch,proj,note}]، البونص سطر مستقل قيمته صفر. وextra: {pay,price_type,rate,reverse_no,disc,disc_pct}
 let fetchLines=async r=>({lines:r.lines,extra:r.extra}),open1=null;
@@ -368,8 +380,8 @@ async function openInv(r){const e=$('inv'),me=open1={r,l:null,x:{}};
   show((wide.matches?`<div class="tw"><table><thead><tr>${C.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${l.map((x,i)=>`<tr>${C.map(c=>`<td${['اسم المادة','المشروع','ملاحظات'].includes(c[0])?' class="wr"':''}><bdi>${esc(c[1](x,i)??'')}</bdi></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${lineFoot(C,l).map(t=>`<td>${t}</td>`).join('')}</tr></tfoot></table></div>`
     :`<ul class="it">${l.map(x=>`<li><b>${esc(x.name)}</b><b>${x.bonus?'بونص':num(x.total)}</b><span>${esc(sub1((x.bonus?'بونص ':'')+q3(x.qty)+(x.unit?' '+x.unit:'')+(x.bonus?'':' × '+q3(x.price)),x.exp?'الصلاحية '+ym(x.exp):'',x.batch?'الوجبة '+x.batch:'',x.proj,x.note))}</span></li>`).join('')}</ul>`)
     +`<div class="d tot"><dl>${sums().map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="act"><button class="wa" data-ipdf="send">إرسال الفاتورة PDF</button><button data-ipdf="save">حفظ الفاتورة PDF</button></div></div>`)}
-function invPdf(){const {r,l,x}=open1,C=lineCols(l),h=invHead(r,x),m=[];for(let i=1;i<h.length;i+=4)m.push(h.slice(i,i+4).map(a=>a[0]+': '+a[1]).join('،  '));
-  return mkPdf({title:invT(r),meta:m,cols:C.map(c=>c[0]),rows:l.map((y,i)=>C.map(c=>c[1](y,i)??'')),foot:lineFoot(C,l),totals:sums()})}
+function invPdf(){const {r,l,x}=open1,C=lineCols(l),h=invHead(r,x).slice(1).filter(a=>!['الرقم المتسلسل','اسم الحساب'].includes(a[0])),m=h.filter(a=>a[0]==='ملاحظة');
+  return mkPdf({title:invT(r),who:r.ph,info:h.filter(a=>a[0]!=='ملاحظة'),notes:m.map(a=>a.join(': ')),cols:C.map(c=>c[0]),rows:l.map((y,i)=>C.map(c=>c[1](y,i)??'')),foot:lineFoot(C,l),totals:sums()})}
 $('inv').addEventListener('click',e=>{if(e.target===$('inv'))$('inv').close()});
 $('inv').addEventListener('close',()=>{open1=null;$('inv').innerHTML=''});
 const set=o=>{Object.assign(S,o);shown=100;draw()};
@@ -392,7 +404,7 @@ $('def').addEventListener('click',()=>{$('aq').value='';set({...structuredClone(
 $('clr').addEventListener('click',()=>set({...S0}));
 $('more').addEventListener('click',()=>{shown+=100;draw()});
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const b=e.target.closest('button,tr[data-inv]');if(!b)return;const d=b.dataset;
   if(d.age){set({age:S.age===d.age?'':d.age});document.querySelector(`[data-age=${d.age}]`)?.focus()}
   else if(d.v)set({v:d.v});
   else if(d.area!=null)set({area:d.area,v:'ph'});
