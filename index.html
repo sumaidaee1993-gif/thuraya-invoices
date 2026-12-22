@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الفواتير المستحقة</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--card:light-dark(#f1f7fb,#12233a);--ink:light-dark(#10223a,#e8f1f8);--mut:light-dark(#4d6178,#a5b8cb);--line:light-dark(#d3e2ed,#25405f);--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#10223a,#e8f1f8);--late:light-dark(#b34700,#ff9a52);--acc:#ff7a1a;--soon:light-dark(#10223a,#8fd3ff);--track:light-dark(#83caef,#1d4d75)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Cairo,Tahoma,sans-serif;overflow-x:clip}
+.w{max-width:1000px;margin:auto;padding-inline:16px}
+button,input,select{font:inherit;color:inherit}
+button,.b{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 14px;font-weight:700;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:var(--bandink);padding-block:16px 18px}
+h1{margin:0;font-size:20px;line-height:1.3}
+.sum{display:grid;gap:14px 40px;margin-top:8px}
+.big b{display:block;font-size:clamp(36px,10vw,56px);line-height:1.15;font-weight:800}
+.big b small{font-size:18px}
+.big p{margin:2px 0 0}
+#ages button{display:grid;grid-template-columns:112px minmax(0,1fr) 88px;gap:10px;align-items:center;width:100%;padding:0 8px;margin:0;text-align:start;font-size:14px;font-weight:600}
+#ages button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+#ages i{height:16px;border-radius:4px;background:var(--track);display:block;overflow:hidden}
+#ages u{display:block;height:100%;background:var(--acc)}#ages .up u{background:var(--soon)}
+#ages span:last-child{text-align:end;font-weight:800}
+@media(min-width:680px){.sum{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center}}
+input,select{width:100%;font-size:16px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+select.on{border:2px solid var(--late);font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{border-radius:0;border-bottom:3px solid transparent;color:var(--mut)}
+.tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--ink)}
+.res{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;margin:0}
+#clr{color:var(--late);padding:0 4px;flex:none}
+#list{display:grid;gap:8px}
+details.c{background:var(--card);border-radius:12px}
+summary{cursor:pointer;list-style:none;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;border-radius:12px}
+summary::-webkit-details-marker{display:none}
+summary b{font-size:17px;line-height:1.4}summary b:nth-child(2){font-weight:800;text-align:end}
+summary span{font-size:14px;color:var(--mut)}
+.late{color:var(--late)!important;font-weight:700}
+summary span:last-child{text-align:end}
+.d{padding:2px 14px 14px}
+.d dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0 0 12px;border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+dt{color:var(--mut)}dd{margin:0;text-align:end;font-weight:600}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.act>*{gap:8px;flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line);color:var(--ink)}
+.act .wa{background:var(--acc);color:#10223a;border-color:var(--acc)}
+.ar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;text-align:start;background:var(--card);padding:12px 14px;border-radius:12px}
+.ar i{grid-column:1/-1;height:12px;border-radius:4px;background:var(--line);overflow:hidden}
+.ar u{display:block;height:100%;background:var(--acc)}
+.ar span{font-size:14px;color:var(--mut);font-weight:600}
+.no{padding:28px 0;text-align:center;color:var(--mut)}
+#more{width:100%;border:1px solid var(--line);margin-top:8px}
+.imp{margin-block:28px 40px;border-top:1px solid var(--line);padding-top:16px}
+.imp h2{font-size:19px;margin:0}.imp p{margin:4px 0 12px;color:var(--mut);font-size:15px}
+.imp label{display:inline-flex;align-items:center;background:var(--ink);color:var(--bg);position:relative}
+.imp input[type=file]{position:absolute;opacity:0;inset:0;width:100%}
+.imp label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+#reset{border:1px solid var(--line)}
+#note{margin:6px 0 0;font-size:14px}
+#toast{position:fixed;bottom:16px;inset-inline:16px;margin:auto;max-width:440px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;text-align:center;z-index:9}
+#login{max-width:420px;padding-top:12vh;display:grid;gap:8px}#login h1{font-size:30px;margin-bottom:12px}#login button{background:var(--acc);color:#10223a;margin-top:8px}#err{color:var(--late);min-height:24px;margin:0}#out{padding:0;text-decoration:underline;font-size:14px}
+[hidden]{display:none!important}
+#opt{background:var(--card);border-radius:12px;margin-top:14px}
+#opt>summary{display:flex;justify-content:space-between;align-items:center;font-weight:700;min-height:52px}
+#opt>summary::after{content:'';width:9px;height:9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-start:12px}
+#opt[open]>summary::after{transform:rotate(225deg)}
+#form{padding:0 14px 14px;display:grid;gap:16px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
+#form label.l{display:block;font-size:14px;color:var(--mut)}
+#form select:disabled{opacity:.55}
+.w2{grid-column:1/-1}
+.ck{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.ck input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--acc)}
+.per{grid-template-columns:repeat(4,minmax(0,1fr))}.per input{text-align:center}
+.go{display:flex;gap:8px}.go button{flex:1;border:1px solid var(--line)}.go #go{background:var(--acc);color:#10223a;flex:2;border-color:var(--acc)}
+#q{margin-top:10px}.tabs{margin-top:10px}
+@media(min-width:680px){#form{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px}.go{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<form id="login" class="w" hidden>
+  <h1>كشف الفواتير المستحقة</h1>
+  <label for="em">الإيميل</label><input id="em" type="email" autocomplete="username" required dir="ltr">
+  <label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" required dir="ltr">
+  <button class="b">دخول</button><p id="err" role="alert"></p>
+</form>
+<div id="app" hidden>
+<header><div class="w">
+  <h1>كشف الفواتير المستحقة</h1>
+  <div class="sum">
+    <div class="big"><b><span id="late">0</span> <small>د.ع</small></b><p>المتبقي على <span id="nph"></span></p><p id="note"></p><button id="out">تسجيل خروج</button></div>
+    <div id="ages" role="group" aria-label="توزيع الديون حسب أعمارها"></div>
+  </div>
+</div></header>
+<div class="w">
+  <details id="opt"><summary><span id="optn">خيارات الكشف</span></summary><div id="form">
+    <fieldset><legend>الكشف</legend>
+      <label class="l">من تاريخ<input type="date" id="from"></label>
+      <label class="l">إلى تاريخ<input type="date" id="to"></label>
+      <label class="l w2">حساب المندوب<select id="rep"></select></label>
+      <label class="l w2">مشروع الفاتورة الرئيسي<select id="proj"></select></label>
+    </fieldset>
+    <fieldset><legend>فلترة الحسابات</legend>
+      <label class="l">المسلك<select id="path"></select></label>
+      <label class="l">الشارع<select id="street"></select></label>
+      <label class="l">المنطقة<select id="area"></select></label>
+      <label class="l">المالك<select id="owner"></select></label>
+      <label class="l">الشروحات 2<select id="n2"></select></label>
+      <label class="l">الشروحات 3<select id="n3"></select></label>
+      <label class="l">الشروحات 4<select id="n4"></select></label>
+    </fieldset>
+    <fieldset><legend>الفواتير المطلوبة</legend>
+      <label class="ck"><input type="checkbox" id="debit">المدينة</label>
+      <label class="ck"><input type="checkbox" id="credit">الدائنة</label>
+      <label class="ck"><input type="radio" name="mode" id="m-due" value="due">الفواتير المستحقة</label>
+      <label class="ck"><input type="radio" name="mode" id="m-all" value="all">الفواتير غير المدفوعة</label>
+    </fieldset>
+    <fieldset><legend>ترتيب الكشف</legend>
+      <select id="sort" class="w2" aria-label="ترتيب الكشف"><option value="due">وفق تاريخ الاستحقاق</option><option value="date">وفق تاريخ الفاتورة</option><option value="acc">وفق الحساب والتاريخ</option><option value="no">وفق الرقم المتسلسل</option><option value="big">وفق المتبقي، الأكبر أولاً</option><option value="area">وفق المنطقة والشارع</option></select>
+      <label class="l w2">مدة سداد إضافية<select id="term"><option value="0">بدون، حسب البيان</option><option value="15">15 يوم</option><option value="30">30 يوم</option><option value="45">45 يوم</option><option value="60">60 يوم</option><option value="90">90 يوم</option></select></label>
+    </fieldset>
+    <fieldset id="cols"><legend>البنود المطلوبة</legend></fieldset>
+    <fieldset class="per"><legend>فترات توزيع الديون حسب أعمارها</legend>
+      <input type="number" inputmode="numeric" min="1" id="p0" aria-label="الفترة الأولى"><input type="number" inputmode="numeric" min="1" id="p1" aria-label="الفترة الثانية"><input type="number" inputmode="numeric" min="1" id="p2" aria-label="الفترة الثالثة"><input type="number" inputmode="numeric" min="1" id="p3" aria-label="الفترة الرابعة">
+    </fieldset>
+    <div class="go"><button id="go">متابعة</button><button id="def">افتراضي</button></div>
+  </div></details>
+  <input id="q" type="search" placeholder="الحساب: اسم الصيدلية أو رقم الفاتورة" aria-label="الحساب">
+  <div class="tabs" role="group" aria-label="طريقة العرض"><button data-v="inv">تفصيلي</button><button data-v="ph">إجمالي</button><button data-v="ar">المناطق</button></div>
+  <div class="res"><span id="res" aria-live="polite"></span><button id="clr">مسح الفلاتر</button></div>
+  <main id="list"></main>
+  <button id="more" hidden>اعرض المزيد</button>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),DAY=864e5;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Math.round(n).toLocaleString('en-US'),iqd=n=>num(n)+' د.ع';
+const short=n=>{const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(2).replace(/\.?0+$/,'')+' مليون':a>=1e3?Math.round(n/1e3)+' ألف':num(n)};
+const plural=(n,one,two,few,many)=>n===1?one:n===2?two:n%100>=3&&n%100<=10?n+' '+few:n+' '+many;
+const days=n=>plural(n,'يوم واحد','يومين','أيام','يوم'),invs=n=>plural(n,'فاتورة وحدة','فاتورتين','فواتير','فاتورة'),phs=n=>plural(n,'صيدلية وحدة','صيدليتين','صيدليات','صيدلية');
+// التواريخ تنحفظ كرقم يوم (UTC) حتى ما تتأثر بالتوقيت
+const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY};
+const dt=n=>{if(n==null)return '—';const d=new Date(n*DAY);return d.getUTCDate()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()};
+const dn=t=>{if(!t)return null;const [y,m,d]=t.split('-');return Date.UTC(y,m-1,d)/DAY};
+const iso=n=>new Date(n*DAY).toISOString().slice(0,10);
+const SEL={rep:['كل المندوبين','بدون مندوب'],proj:['كل المشاريع','بدون مشروع'],path:['الكل','بدون مسلك'],street:['الكل','بدون شارع'],area:['الكل','بدون منطقة'],owner:['الكل','غير مسجل'],n2:['الكل','غير مسجل'],n3:['الكل','غير مسجل'],n4:['الكل','غير مسجل']},NONE='-';
+const COL=[['kind','نوع الفاتورة',r=>r.kind===2?'مرتجع بيع':'بيع'],['doc','رقم الوثيقة',r=>r.doc],['no','الرقم المتسلسل',r=>r.no],['ord','رقم الطلبية',r=>r.ord],['ph','الحساب',r=>r.ph],['total','القيمة',r=>iqd(r.total)],['ret','المردود',r=>iqd(r.ret||0)],['paid','المدفوع',r=>iqd(r.paid||0)],['rest','المتبقي للدفع',r=>iqd(r.rest)],['items','عدد البنود',r=>r.items==null?'':num(r.items)],['qty','الكمية',r=>r.qty==null?'':num(r.qty)],['date','التاريخ',r=>dt(r.date)],['due','تاريخ الاستحقاق',r=>dt(due(r))],['bal','الرصيد النهائي',r=>r.bal==null?'':iqd(r.bal)],['last','آخر دفعة وتاريخها',r=>r.lp?iqd(r.lp)+'، '+dt(r.lpd):''],['memo','شرح الفاتورة',r=>r.memo],['cur','عملة الفاتورة',r=>r.cur||'دينار'],['age','عمر الفاتورة',r=>days(Math.max(0,upto()-r.date))],['cum','المجموع التراكمي',r=>iqd(r.cum)],['proj','المشروع الرئيسي في الفاتورة',r=>r.proj],['rep','المندوب',r=>r.rep],['area','المنطقة',r=>r.area],['street','الشارع',r=>r.street],['path','المسلك',r=>r.path],['owner','المالك',r=>r.owner],['n2','الشروحات 2',r=>r.n2],['n3','الشروحات 3',r=>r.n3],['n4','الشروحات 4',r=>r.n4]];
+const FIL={q:'',from:'',to:'',rep:'',proj:'',path:'',street:'',area:'',owner:'',n2:'',n3:'',n4:'',debit:false,credit:false,age:''};
+const DEF={...FIL,mode:'due',sort:'due',term:'0',p:[30,60,90,120],cols:['kind','no','ph','total','ret','paid','rest','date','bal','last','age','cum','proj','rep'],v:'inv'};
+const KEEP=['mode','sort','term','p','cols','v'];
+let stamp='';
+let S=structuredClone(DEF),rows=null,shown=100,msgs=[],ages=[];
+const data=()=>rows||[];
+// إذا البيان مسجل الاستحقاق بنفس يوم الفاتورة، نضيف مدة السداد اللي يختارها المستخدم
+const due=r=>r.date!=null&&r.due===r.date?r.due+ +S.term:r.due;
+const upto=()=>dn(S.to)??today(),late=r=>upto()-due(r),sum=l=>l.reduce((a,r)=>a+r.rest,0);
+const norm=s=>String(s??'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().toLowerCase();
+const cmp=(a,b)=>String(a||'').localeCompare(String(b||''),'ar',{numeric:true});
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
+function base(){const q=norm(S.q),f=dn(S.from),t=upto();return data().filter(r=>
+  (f==null||r.date==null||r.date>=f)&&(r.date==null||r.date<=t)&&(S.mode==='all'||due(r)<=t)
+  &&Object.keys(SEL).every(k=>!S[k]||(S[k]===NONE?!r[k]:r[k]===S[k]))
+  &&(S.debit===S.credit||(S.debit?r.rest>0:r.rest<0))
+  &&(!q||norm([r.ph,r.no,r.doc].join(' ')).includes(q)))}
+const state=l=>l>0?`<span class="late">عمرها ${days(l)}</span>`:l===0?'<span class="late">تستحق اليوم</span>':`<span>باقي ${days(-l)}</span>`;
+function groups(l,key){const m=new Map();for(const r of l){const k=key(r);m.has(k)?m.get(k).push(r):m.set(k,[r])}return [...m.values()]}
+const byAcc=l=>groups(l,r=>r.cid??r.ph+'|'+r.area);
+const ORD={due:(a,b)=>due(a)-due(b),date:(a,b)=>a.date-b.date,acc:(a,b)=>cmp(a.ph,b.ph)||a.date-b.date,no:(a,b)=>cmp(a.no,b.no),big:(a,b)=>b.rest-a.rest,area:(a,b)=>cmp(a.area||'ي',b.area||'ي')||cmp(a.street,b.street)||cmp(a.ph,b.ph)};
+function message(l){return `السلام عليكم، ${l[0].ph}\nنذكركم بالفواتير التالية:\n\n${l.map(r=>`${r.kind===2?'مرتجع':'فاتورة'}${r.no?' '+r.no:''}: ${iqd(r.rest)}، التاريخ ${dt(r.date)}`).join('\n')}\n\nالمجموع: ${iqd(sum(l))}\nشاكرين تعاونكم.`}
+function acts(l){const n=msgs.push(message(l))-1,tel=String(l[0].tel||'').replace(/\D/g,'');
+  // الأرقام التجريبية ما تنرسل لواتساب، فالمستخدم يختار جهة الاتصال بنفسه
+  const wa=rows&&tel?tel.replace(/^00/,'').replace(/^0/,'964'):'';
+  return `<div class="act">${sum(l)>0?`<a class="b wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgs[n])}">تذكير واتساب</a>`:''}${tel?`<a class="b" href="tel:${tel}">اتصال <bdi dir="ltr">${tel}</bdi></a>`:''}<button data-copy="${n}">نسخ الكشف</button></div>`}
+const sub=(...a)=>a.filter(Boolean).map(esc).join('، ');
+const warn=l=>l.some(r=>r.chk)?'<p class="late">مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان. دقق قبل ما تطالبه.</p>':'';
+const card=r=>`<details class="c"><summary><b>${esc(r.ph)}</b><b>${num(r.rest)}</b><span>${sub(r.no&&'رقم '+r.no,r.area,r.rep)}</span>${state(late(r))}</summary><div class="d"><dl>${COL.filter(c=>S.cols.includes(c[0])).map(c=>`<dt>${c[1]}</dt><dd>${esc(c[2](r)||'—')}</dd>`).join('')}</dl>${warn([r])}${acts([r])}</div></details>`;
+const phCard=l=>{l.sort(ORD.due);return `<details class="c"><summary><b>${esc(l[0].ph)}</b><b>${num(sum(l))}</b><span>${sub(l[0].area,invs(l.length))}</span>${state(late(l[0]))}</summary><div class="d"><dl>${l.map(r=>`<dt>${esc(r.no||'فاتورة')}<br>${esc(r.proj||'')}</dt><dd>${iqd(r.rest)}<br>${state(late(r))}</dd>`).join('')}${l[0].bal!=null&&S.cols.includes('bal')?`<dt>الرصيد النهائي</dt><dd>${iqd(l[0].bal)}</dd>`:''}${l[0].lp&&S.cols.includes('last')?`<dt>آخر دفعة وتاريخها</dt><dd>${iqd(l[0].lp)}، ${dt(l[0].lpd)}</dd>`:''}</dl>${warn(l)}${acts(l)}</div></details>`};
+function mkAges(){const p=[...S.p].sort((a,b)=>a-b),n=p.length;const o=[['x','أكثر من '+p[n-1]+' يوم',l=>l>p[n-1]]];
+  for(let i=n-1;i>0;i--)o.push(['p'+i,(p[i-1]+1)+' إلى '+p[i]+' يوم',l=>l>p[i-1]&&l<=p[i]]);
+  o.push(['p0','لحد '+p[0]+' يوم',l=>l>=0&&l<=p[0]]);if(S.mode==='all')o.push(['f','ما وصل موعدها',l=>l<0]);return o}
+function draw(){
+  msgs=[];const all=data();ages=mkAges();if(S.age&&!ages.some(a=>a[0]===S.age))S.age='';
+  for(const k in SEL){const u=[...new Set(all.map(r=>r[k]).filter(Boolean))].sort(cmp),none=u.length&&all.some(r=>!r[k]);
+    if(S[k]&&S[k]!==NONE&&!u.includes(S[k])||S[k]===NONE&&!none)S[k]='';
+    const e=$(k);e.innerHTML=u.length?`<option value="">${SEL[k][0]}</option>`+u.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')+(none?`<option value="${NONE}">${SEL[k][1]}</option>`:''):'<option value="">فارغ بالبيان</option>';
+    e.disabled=!u.length;e.value=S[k];e.classList.toggle('on',!!S[k])}
+  for(const k of ['q','from','sort','term'])if($(k).value!==S[k])$(k).value=S[k];
+  const to=S.to||iso(today());if($('to').value!==to)$('to').value=to;
+  $('debit').checked=S.debit;$('credit').checked=S.credit;$('m-'+S.mode).checked=true;
+  S.p.forEach((v,i)=>{if(document.activeElement!==$('p'+i))$('p'+i).value=v});
+  $('cols').querySelectorAll('input').forEach(e=>e.checked=S.cols.includes(e.value));
+  const n0=Object.keys(FIL).filter(k=>!['q','age'].includes(k)&&S[k]!==FIL[k]).length;$('optn').textContent='خيارات الكشف'+(n0?` (${n0} فعالة)`:'');
+  const b=base(),f=S.age?ages.find(a=>a[0]===S.age)[2]:()=>true,l=b.filter(r=>f(late(r)));
+  $('late').textContent=num(sum(b));$('nph').textContent=b.length?phs(byAcc(b).length)+'، '+invs(b.length):'ولا صيدلية';
+  const s=ages.map(a=>sum(b.filter(r=>a[2](late(r))))),mx=Math.max(...s,1);
+  $('ages').innerHTML=ages.map((a,i)=>`<button data-age="${a[0]}" aria-pressed="${S.age===a[0]}" class="${a[0]==='f'?'up':''}"><span>${a[1]}</span><i><u style="width:${Math.max(0,s[i])/mx*100}%"></u></i><span>${short(s[i])}</span></button>`).join('');
+  document.querySelectorAll('[data-v]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===S.v));
+  $('res').textContent=l.length?`${invs(l.length)} بمبلغ ${iqd(sum(l))}`:'';
+  $('clr').hidden=Object.keys(FIL).every(k=>S[k]===FIL[k]);
+  let h,n=0;
+  if(S.v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>sum(b)-sum(a)),m=g.length?Math.max(sum(g[0]),1):1;h=g.map(x=>`<button class="ar" data-area="${esc(x[0].area||NONE)}"><b>${esc(x[0].area||'بدون منطقة')}</b><b>${num(sum(x))}</b><i><u style="width:${Math.max(0,sum(x))/m*100}%"></u></i><span>${phs(byAcc(x).length)}، ${invs(x.length)}</span></button>`)}
+  else if(S.v==='ph'){const g=byAcc(l);g.forEach(x=>x.sort(ORD.due));g.sort((a,b)=>S.sort==='big'?sum(b)-sum(a):ORD[S.sort](a[0],b[0]));n=g.length;h=g.slice(0,shown).map(phCard)}
+  else{n=l.length;let c=0;const o=[...l].sort(ORD[S.sort]);o.forEach(r=>r.cum=c+=r.rest);h=o.slice(0,shown).map(card)}
+  $('list').innerHTML=h.length?h.join(''):'<p class="no">ماكو فواتير بهاي الخيارات.</p>';
+  $('more').hidden=n<=shown;$('note').textContent=stamp;
+  try{localStorage.setItem('due_view3',JSON.stringify(Object.fromEntries(KEEP.map(k=>[k,S[k]]))))}catch(e){}
+}
+const set=o=>{Object.assign(S,o);shown=100;draw()};
+$('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
+for(const k of ['q','from',...Object.keys(SEL),'sort','term'])$(k).addEventListener('input',e=>set({[k]:e.target.value}));
+$('to').addEventListener('input',e=>set({to:e.target.value===iso(today())?'':e.target.value}));
+for(const k of ['debit','credit'])$(k).addEventListener('change',e=>set({[k]:e.target.checked}));
+for(const k of ['due','all'])$('m-'+k).addEventListener('change',()=>set({mode:k}));
+$('cols').addEventListener('change',()=>set({cols:[...$('cols').querySelectorAll('input:checked')].map(e=>e.value)}));
+for(let i=0;i<4;i++)$('p'+i).addEventListener('change',e=>{const p=[...S.p];p[i]=Math.round(+e.target.value);
+  if(p[i]>0&&new Set(p).size===4)set({p});else{e.target.value=S.p[i];toast('الفترة لازم تكون رقم ما مكرر')}});
+$('go').addEventListener('click',()=>{$('opt').open=false;scrollTo(0,0)});
+$('def').addEventListener('click',()=>set({...structuredClone(DEF),v:S.v}));
+$('clr').addEventListener('click',()=>set({...FIL}));
+$('more').addEventListener('click',()=>{shown+=100;draw()});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.age){set({age:S.age===d.age?'':d.age});document.querySelector(`[data-age=${d.age}]`)?.focus()}
+  else if(d.v)set({v:d.v});
+  else if(d.area!=null)set({area:d.area,v:'ph'});
+  else if(d.copy){try{await navigator.clipboard.writeText(msgs[d.copy]);toast('تم نسخ الكشف')}catch(x){toast('المتصفح ما سمح بالنسخ')}}
+});
+try{const o=JSON.parse(localStorage.getItem('due_view3')||'{}');for(const k of KEEP)if(k in o)S[k]=o[k]}catch(e){}
+const API="https://gpoczctrefjrikkowong.supabase.co",KEY="sb_publishable_3Ia9EuI1a0ut1nwBY5U5yA_VFSex8NI";
+let ses=null;try{ses=JSON.parse(localStorage.getItem('due_ses'))}catch(e){}
+const keep=s=>{ses=s;try{s?localStorage.setItem('due_ses',JSON.stringify(s)):localStorage.removeItem('due_ses')}catch(e){}};
+async function auth(type,body){const r=await fetch(API+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const e=Error('auth');e.status=r.status;throw e}const j=await r.json();keep({a:j.access_token,r:j.refresh_token,t:Date.now()+(j.expires_in-60)*1e3})}
+async function get(path){if(Date.now()>ses.t)await auth('refresh_token',{refresh_token:ses.r});
+  const r=await fetch(API+'/rest/v1/'+path,{headers:{apikey:KEY,Authorization:'Bearer '+ses.a}});if(!r.ok){const e=Error('get');e.status=r.status;throw e}return r.json()}
+function gate(on){$('login').hidden=!on;$('app').hidden=on}
+function leave(msg){keep(null);rows=null;stamp='';set({...FIL});gate(true);$('err').textContent=msg||''}
+const n1=v=>v==null?null:+v;
+async function load(){try{
+    const all=[];for(let i=0;;i+=1000){const p=await get('invoices?select=*&order=id&limit=1000&offset='+i);all.push(...p);if(p.length<1000)break}
+    const st=(await get('sync_state?select=updated_at'))[0];
+    rows=all.map(r=>({kind:r.kind,no:r.invoice_no,doc:r.doc_no,ord:r.order_no,cid:r.customer_id,ph:r.customer,area:r.area,street:r.street,path:r.path,owner:r.owner,n2:r.note2,n3:r.note3,n4:r.note4,tel:r.phone,rep:r.rep,proj:r.project,items:n1(r.items),qty:n1(r.qty),bal:n1(r.balance),lp:n1(r.last_pay),lpd:dn(r.last_pay_date),memo:r.memo,cur:r.currency,total:+r.total,paid:+r.paid,ret:+r.returned,rest:+r.remaining,date:dn(r.inv_date),due:dn(r.due_date),chk:r.needs_check}));
+    stamp=st?'آخر تحديث من البيان: '+new Date(st.updated_at).toLocaleString('ar-IQ',{dateStyle:'medium',timeStyle:'short'}):'بعدها ما وصلت فواتير من البيان.';
+    gate(false);draw();
+  }catch(e){if([400,401,403].includes(e.status))leave('انتهى الدخول، ادخل مرة ثانية.');else if(rows)toast('ما كدرنا نحدث، شيّك الإنترنت');else{gate(true);$('err').textContent='ما كدرنا نوصل للسيرفر، شيّك الإنترنت وحدّث الصفحة.'}}}
+$('login').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='دا ندخل…';
+  try{await auth('password',{email:$('em').value.trim(),password:$('pw').value});$('pw').value='';$('err').textContent='';await load()}
+  catch(x){$('err').textContent=x.status===400?'الإيميل أو كلمة المرور غلط.':'ما كدرنا نوصل للسيرفر، شيّك الإنترنت.'}});
+$('out').addEventListener('click',()=>{const a=ses?.a;leave();if(a)fetch(API+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+a}}).catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ses)load()});
+ses?load():gate(true);
+}
+</script>
+</body>
+</html>
