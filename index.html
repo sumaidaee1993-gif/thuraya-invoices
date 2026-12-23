@@ -579,7 +579,7 @@ document.querySelectorAll('.ask button').forEach(b=>b.addEventListener('click',a
   try{if(await Notification.requestPermission()==='granted'){await subscribe();toast('تفعلت الإشعارات على هذا الجهاز')}}catch(e){toast('ما تفعلت الإشعارات. شيّك الإنترنت وجرب مرة ثانية.')}askUi()}));
 navigator.serviceWorker?.addEventListener('message',e=>{if(!ses)return;loadNotes().catch(()=>{}).then(()=>{if(e.data?.open)openNotes(e.data.open)})});
 async function startNotes(id){const first=uid!==id;uid=id;if(first){team=await rpc('/rest/v1/rpc/team');if(canPush&&Notification.permission==='granted')subscribe().catch(()=>askUi());else askUi()}
-  $('nbtn').hidden=!team.length;await loadNotes();const m=/^#n=(\d+)$/.exec(location.hash);if(m){history.replaceState(history.state,'',location.pathname+location.search);openNotes(+m[1])}}
+  $('nbtn').hidden=!team.length;paint();await loadNotes();const m=/^#n=(\d+)$/.exec(location.hash);if(m){history.replaceState(history.state,'',location.pathname+location.search);openNotes(+m[1])}}
 // الخروج يوقف الإشعارات على هذا الجهاز، حتى ما توصل لغير صاحبها
 function stopNotes(){notes=[];team=[];uid='';pushOn=false;$('nbtn').hidden=true;$('nts').close();$('nl').innerHTML='';paint();askUi();if(canPush)navigator.serviceWorker.getRegistration().then(r=>r?.pushManager.getSubscription()).then(s=>s?.unsubscribe()).catch(()=>{})}
 ses?load():gate(true);
