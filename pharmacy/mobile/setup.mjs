@@ -33,6 +33,7 @@ if (target === 'www') {
     cpSync('native/ios-icon.png', 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
     const delegate = 'ios/App/App/AppDelegate.swift';
     if (!readFileSync(delegate, 'utf8').includes('PrinterPlugin')) writeFileSync(delegate, readFileSync(delegate, 'utf8') + readFileSync('native/Printer.swift', 'utf8'));
+    edit('ios/App/App/CapacitorView.swift', '        CAPBridgeViewController()', '        MainViewController()');
     edit('ios/App/App/Info.plist', '<dict>', '<dict>\n\t<key>NSCameraUsageDescription</key>\n\t<string>الكاميرا لقراءة باركود الأدوية</string>');
   }
 }
