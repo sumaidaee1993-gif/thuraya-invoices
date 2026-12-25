@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https://localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https://localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com; media-src 'self' blob:">
 <title>صيدليتي — نظام المبيعات</title>
 <meta name="theme-color" content="#0f6b58">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,10 @@
 <div id="print"></div>
 <script src="vendor/zxing.min.js"></script>
 <script src="capacitor.js"></script>
+<script src="vendor/anthropic.min.js"></script>
 <script src="core.js"></script>
+<script src="scanner.js"></script>
+<script src="invoice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

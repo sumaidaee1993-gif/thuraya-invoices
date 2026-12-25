@@ -314,10 +314,40 @@ function partyForm(type, p = {}, done = draw) {
     await commit([['parties', party]]); done(party);
   });
 }
-let draft = { supplierId: '', invoiceNo: '', paid: '', lines: [] };
+const emptyDraft = () => ({ supplierId: '', invoiceNo: '', paid: '', lines: [], pages: [], retry: null });
+let draft = emptyDraft();
+async function scanInvoice(files) {
+  const stop = new AbortController();
+  modal('<h2>دا أقرا القائمة…</h2><p class="mut">ممكن تاخذ دقيقة. لا تسد البرنامج.</p>');
+  dlgCleanup = () => stop.abort();
+  try {
+    const prods = S.products.filter(p => p.active !== false);
+    const data = await readInvoice(files, prods, stop.signal);
+    if (stop.signal.aborted) return;
+    const lines = C.invoiceLines(prods, data, settings().markup ?? 25);
+    const sup = S.parties.find(p => p.type === 'supplier' && C.norm(p.name) === C.norm(data.supplier));
+    draft.lines.push(...lines);
+    draft.pages.push(...files.map(f => ({ url: URL.createObjectURL(f), pdf: f.type === 'application/pdf' })));
+    draft.invoiceNo ||= data.invoice_no;
+    if (sup) draft.supplierId ||= sup.id; else draft.newSupplier = data.supplier.trim();
+    const sum = C.sum(lines, l => l.boxes * l.costBox);
+    draft.notes = [
+      !['', 'IQD'].includes(data.currency.toUpperCase()) && !/دينار|د\.?ع/.test(data.currency) ? `العملة بالقائمة ${data.currency}، حوّل الأسعار للدينار` : '',
+      data.total && Math.abs(sum - data.total) > 1 ? `مجموع السطور ${money(sum)} ومجموع القائمة المكتوب ${data.total}` : '',
+    ].filter(Boolean);
+    dlgCleanup = null; dlg.close(); draw();
+    toast(`انقرت ${lines.length} مادة، راجعها وبعدين احفظ`);
+  } catch (e) {
+    if (stop.signal.aborted) return;
+    dlgCleanup = null; dlg.close(); throw e;
+  }
+}
 VIEWS.purchases = el => {
   const prods = S.products.filter(p => p.active !== false).sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = `<section class="card"><h2>قائمة شراء جديدة</h2>
+    <div class="row" style="margin-bottom:10px"><button class="pri" id="shot">📄 سكانر القائمة</button>${draft.pages.length ? '<button id="orig">👁 شوف الأصل</button>' : ''}${draft.lines.length ? '<button class="bad" id="clear">تفريغ القائمة</button>' : ''}</div>
+    ${draft.newSupplier && !draft.supplierId ? `<p class="warn-t">المذخر «${esc(draft.newSupplier)}» غير مسجل، راح يتسجل وية الحفظ (أو اختر من القائمة).</p>` : ''}
+    ${(draft.notes || []).map(n => `<p class="warn-t">⚠ ${esc(n)}</p>`).join('')}
     <div class="row"><label>المذخر<select data-h="supplierId">${options(S.parties.filter(p => p.type === 'supplier'), draft.supplierId, 'بدون')}</select></label><button id="ns">+ مذخر</button>
       <label>رقم القائمة<input data-h="invoiceNo" value="${esc(draft.invoiceNo)}"></label></div>
     <div class="row" style="margin-top:8px"><label>أضف مادة (اكتب الاسم أو امسح الباركود)<input id="pick" list="plist" autocomplete="off"></label><datalist id="plist">${prods.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist><button id="add" class="pri">إضافة</button><button id="np">+ مادة جديدة</button></div>
@@ -326,12 +356,18 @@ VIEWS.purchases = el => {
     <h3>القوائم السابقة</h3>${table(['التاريخ', 'المذخر', 'رقم القائمة', 'المبلغ', 'الواصل', ''], [...S.purchases].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100).map(p => `<tr><td>${when(p.date)}</td><td>${esc(S.parties.find(x => x.id === p.supplierId)?.name || '—')}</td><td>${esc(p.invoiceNo)}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td class="a"><button class="sm" data-v="${p.id}">عرض</button></td></tr>`))}`;
   const total = () => $('#tot').textContent = money(C.sum(draft.lines, l => (Number(l.boxes) || 0) * (Number(l.costBox) || 0)));
   const lines = () => {
-    $('#lines').innerHTML = draft.lines.map((l, i) => `<div class="card" data-i="${i}" style="margin-top:8px"><b>${esc(S.products.find(p => p.id === l.productId)?.name)}</b><div class="row">
+    $('#lines').innerHTML = draft.lines.map((l, i) => `<div class="card" data-i="${i}" style="margin-top:8px">
+      ${l.printed ? `<small>${i + 1}. بالقائمة: ${esc(l.printed)}</small><label>المادة<select data-match>${options(prods, l.productId, '➕ مادة جديدة')}</select></label>` : `<b>${esc(S.products.find(p => p.id === l.productId)?.name)}</b>`}
+      ${l.warn ? `<p class="warn-t">⚠ ${esc(l.warn)}</p>` : ''}
+      ${l.productId ? '' : `<div class="row">${[['name', 'اسم المادة الجديدة', 'text'], ['sellBox', 'سعر بيع العلبة', 'number'], ['unitsPerBox', 'أشرطة بالعلبة', 'number']].map(([k, t, ty]) => `<label>${t}<input data-k="${k}" type="${ty}" min="0" value="${esc(l[k])}"></label>`).join('')}</div>`}
+      <div class="row">
       ${[['boxes', 'علب', 'number'], ['bonus', 'بونص', 'number'], ['costBox', 'شراء العلبة', 'number'], ['expiry', 'تاريخ النفاد', 'date'], ['batch', 'رقم الوجبة', 'text']].map(([k, t, ty]) => `<label>${t}<input data-k="${k}" type="${ty}" min="0" value="${esc(l[k])}"></label>`).join('')}
       <button class="bad">✕</button></div></div>`).join('');
     $$('[data-i]', el).forEach(row => {
       const l = draft.lines[row.dataset.i];
       $$('[data-k]', row).forEach(inp => inp.oninput = () => { l[inp.dataset.k] = inp.value; total(); });
+      const sel = $('[data-match]', row);
+      if (sel) sel.onchange = () => { l.productId = sel.value; lines(); };
       $('button', row).onclick = () => { draft.lines.splice(row.dataset.i, 1); lines(); };
     });
     total();
@@ -342,18 +378,38 @@ VIEWS.purchases = el => {
     if (!p) return toast('اختر مادة من القائمة', true);
     $('#pick').value = ''; addLine(p);
   };
+  // إذا فشلت القراءة ترجع الصفحات للسكانر وما تحتاج تعيد التصوير
+  $('#shot').onclick = guard(async () => {
+    const files = await openScanner(draft.retry || []);
+    if (!files) return;
+    draft.retry = files; await scanInvoice(files); draft.retry = null;
+  });
+  const orig = $('#orig');
+  if (orig) orig.onclick = () => modal(`<h2>القائمة الأصلية</h2>${draft.pages.map(p => p.pdf ? '<p class="mut">ملف PDF (افتحه من جهازك)</p>' : `<img src="${p.url}" alt="صفحة من القائمة" style="width:100%">`).join('')}`);
+  const clear = $('#clear');
+  if (clear) clear.onclick = () => confirmBox('تفريغ القائمة الحالية؟', () => { draft = emptyDraft(); draw(); });
   $$('[data-h]', el).forEach(i => i.oninput = () => draft[i.dataset.h] = i.value);
   $('#add').onclick = pickNow;
   $('#pick').onkeydown = e => { if (e.key === 'Enter') pickNow(); };
   $('#np').onclick = () => productForm({}, p => { draw(); draft.lines.push({ productId: p.id, boxes: '', bonus: '', costBox: '', expiry: '', batch: '' }); draw(); });
   $('#ns').onclick = () => partyForm('supplier', {}, p => { draft.supplierId = p.id; draw(); });
   let busy = false;
-  $('#save').onclick = guard(async () => {
+  const save = async () => {
     if (busy) return; busy = true;
     try {
-      const { changes } = C.makePurchase(S, { ...draft, lines: draft.lines.map(l => ({ ...l, boxes: Number(l.boxes), bonus: Number(l.bonus), costBox: Number(l.costBox) })), paid: draft.paid === '' ? '' : Number(draft.paid) });
-      await commit(changes); draft = { supplierId: '', invoiceNo: '', paid: '', lines: [] }; draw(); toast('انحفظت القائمة وانضافت للمخزن');
+      let { supplierId } = draft; const extra = [];
+      if (!supplierId && draft.newSupplier) {
+        const party = { id: C.uid(), type: 'supplier', name: draft.newSupplier, phone: '', opening: 0 };
+        supplierId = party.id; extra.push(['parties', party]);
+      }
+      const { changes, added } = C.makeDraftPurchase(S, { ...draft, supplierId, lines: draft.lines.map(l => ({ ...l, boxes: Number(l.boxes), bonus: Number(l.bonus), costBox: Number(l.costBox) })), paid: draft.paid === '' ? '' : Number(draft.paid) });
+      await commit([...extra, ...changes]); draft = emptyDraft(); draw(); toast(`انحفظت القائمة وانضافت للمخزن${added ? ` (${added} مادة جديدة)` : ''}`);
     } finally { busy = false; }
+  };
+  $('#save').onclick = guard(() => {
+    const dup = draft.invoiceNo && S.purchases.some(p => p.invoiceNo === draft.invoiceNo && p.supplierId === draft.supplierId);
+    if (dup) return confirmBox(`القائمة رقم ${draft.invoiceNo} مسجلة قبل. تحفظها مرة ثانية؟`, save);
+    return save();
   });
   $$('[data-v]', el).forEach(b => b.onclick = () => {
     const p = S.purchases.find(x => x.id === b.dataset.v);
@@ -468,13 +524,23 @@ function userForm() {
 }
 VIEWS.settings = el => {
   const s = settings();
-  el.innerHTML = `<form class="card" id="sf"><h2>بيانات الصيدلية</h2><div class="form">${field('الاسم', 'name', s.name)}${field('الهاتف', 'phone', s.phone)}${field('العنوان', 'address', s.address)}${field('سطر أسفل الوصل', 'note', s.note)}${num('تنبيه النفاد قبل (يوم)', 'expiryDays', s.expiryDays)}</div><div class="foot"><button class="pri">حفظ</button></div></form>
+  el.innerHTML = `<form class="card" id="af"><h2>قراءة القوائم بالذكاء الاصطناعي</h2>
+      <p class="mut">${localStorage.getItem(KEY) ? '✅ المفتاح محفوظ على هذا الجهاز' : 'تحتاج مفتاح API من platform.claude.com (حساب مدفوع حسب الاستعمال، منفصل عن اشتراك Claude). صورة القائمة وأسماء موادك تنرسل لشركة Anthropic حتى تنقرا.'}</p>
+      <div class="form">${field('مفتاح API', 'key', '', 'type="password" autocomplete="off" placeholder="sk-ant-..."')}${num('نسبة الربح المقترحة للمواد الجديدة %', 'markup', s.markup ?? 25)}</div>
+      <div class="foot">${localStorage.getItem(KEY) ? '<button type="button" class="bad" id="delkey">حذف المفتاح</button>' : ''}<button class="pri">حفظ</button></div></form>
+    <form class="card" id="sf" style="margin-top:12px"><h2>بيانات الصيدلية</h2><div class="form">${field('الاسم', 'name', s.name)}${field('الهاتف', 'phone', s.phone)}${field('العنوان', 'address', s.address)}${field('سطر أسفل الوصل', 'note', s.note)}${num('تنبيه النفاد قبل (يوم)', 'expiryDays', s.expiryDays)}</div><div class="foot"><button class="pri">حفظ</button></div></form>
     <h3>المستخدمون</h3><button id="nu">+ مستخدم</button>${table(['الاسم', 'الصلاحية', ''], S.users.map(u => `<tr><td>${esc(u.name)}</td><td>${u.role === 'admin' ? 'مدير' : 'بائع'}</td><td class="a">${u.id === user.id ? '' : `<button class="sm bad" data-d="${u.id}">حذف</button>`}</td></tr>`))}
     <h3>النسخ الاحتياطي</h3><div class="card"><p>البيانات محفوظة على هذا الجهاز فقط. خذ نسخة كل يوم وخزّنها خارج الجهاز.<br><small>آخر نسخة: ${s.lastBackup ? when(s.lastBackup) : 'ولا مرة'}</small></p><div class="row"><button class="pri" id="bk">أخذ نسخة</button><button id="rs">استرجاع نسخة</button></div></div>`;
   $('#sf').onsubmit = guard(async e => {
     e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
     await commit([['settings', { ...settings(), ...v, expiryDays: Math.max(1, parseInt(v.expiryDays) || 90) }]]); draw(); toast('انحفظ');
   });
+  $('#af').onsubmit = guard(async e => {
+    e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
+    if (v.key.trim()) localStorage.setItem(KEY, v.key.trim());
+    await commit([['settings', { ...settings(), markup: Math.max(0, Number(v.markup) || 0) }]]); draw(); toast('انحفظ');
+  });
+  const dk = $('#delkey'); if (dk) dk.onclick = () => { localStorage.removeItem(KEY); draw(); };
   $('#nu').onclick = userForm;
   $$('[data-d]', el).forEach(b => b.onclick = () => confirmBox('حذف المستخدم؟', async () => { await commit([['users', b.dataset.d, true]]); draw(); }));
   $('#bk').onclick = guard(async () => { await backup(); draw(); });

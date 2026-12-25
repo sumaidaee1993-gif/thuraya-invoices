@@ -143,6 +143,44 @@ function alerts(s, days = 90, today = day()) {
   return { expiring, low };
 }
 
+// تحويل القائمة المقروءة من الصورة إلى سطور مراجعة
+const norm = t => String(t || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
+const sellFrom = (cost, markup) => Math.ceil(cost * (1 + markup / 100) / 250) * 250;
+function invoiceLines(products, data, markup = 25) {
+  const pos = n => Math.max(0, Math.round(Number(n) || 0));
+  return data.items.map(i => {
+    const byCode = i.barcode && products.find(p => p.barcode === i.barcode);
+    const p = byCode || products.find(p => norm(p.name) === norm(i.name)) || products[i.match - 1];
+    const boxes = pos(i.boxes), bonus = pos(i.bonus), costBox = pos(i.unit_cost) || (boxes ? pos(i.line_total / boxes) : 0);
+    const warn = i.line_total > 0 && Math.abs(boxes * costBox - i.line_total) > 1 ? `المبلغ المكتوب ${i.line_total} ما يطابق الكمية × السعر` : '';
+    return { productId: p ? p.id : '', printed: i.name, boxes, bonus, costBox, batch: i.batch,
+      expiry: /^\d{4}-\d{2}-\d{2}$/.test(i.expiry) ? i.expiry : '', warn,
+      name: i.name, sci: i.scientific_name, barcode: i.barcode, unitsPerBox: pos(i.strips_per_box) || 1,
+      sellBox: pos(i.sell_price) || (costBox ? sellFrom(costBox, markup) : '') };
+  });
+}
+
+// ينشئ المواد الجديدة ويسجل الشراء سوية: يا الكل ينحفظ يا ولا شي
+function makeDraftPurchase(s, draft) {
+  const products = [...s.products], added = [];
+  const lines = draft.lines.map(l => {
+    if (l.productId) return l;
+    const name = String(l.name || '').trim(), sellBox = Number(l.sellBox), units = Number(l.unitsPerBox);
+    if (!name) fail('اكتب اسم المادة الجديدة');
+    if (!(sellBox > 0)) fail(`اكتب سعر البيع: ${name}`);
+    if (!Number.isInteger(units) || units < 1) fail(`عدد الأشرطة غير صحيح: ${name}`);
+    let p = added.find(x => norm(x.name) === norm(name));
+    if (!p) {
+      const barcode = l.barcode && !products.some(x => x.barcode === l.barcode) ? l.barcode : '';
+      p = { id: uid(), name, sci: l.sci || '', barcode, unitsPerBox: units, sellBox: Math.round(sellBox), sellStrip: 0, minStock: 2 * units, location: '', active: true };
+      products.push(p); added.push(p);
+    }
+    return { ...l, productId: p.id };
+  });
+  const r = makePurchase({ ...s, products }, { ...draft, lines });
+  return { purchase: r.purchase, added: added.length, changes: [...added.map(p => ['products', p]), ...r.changes] };
+}
+
 // CSV يفتح بالإكسل
 function parseCSV(text) {
   text = text.replace(/^\uFEFF/, '');
@@ -165,6 +203,6 @@ const toCSV = rows => '\uFEFF' + rows.map(r => r.map(v => {
   return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }).join(',')).join('\r\n');
 
-const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, saleDebt, balance, report, alerts, parseCSV, toCSV };
+const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, makeDraftPurchase, invoiceLines, norm, saleDebt, balance, report, alerts, parseCSV, toCSV };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

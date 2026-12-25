@@ -53,3 +53,15 @@ test('CSV يرجع نفس القيم ويعطّل المعادلات', () => {
   assert.deepEqual(C.parseCSV(C.toCSV([['a,b', 'c"d', 5]])), [['a,b', 'c"d', '5']]);
   assert.match(C.toCSV([['=1+1']]), /'=1\+1/);
 });
+
+test('قائمة مقروءة: تطابق الموجود وتنشئ الجديد وتقترح سعر البيع', () => {
+  const s = fresh();
+  const item = o => ({ name: '', scientific_name: '', barcode: '', match: 0, boxes: 2, bonus: 0, unit_cost: 1000, line_total: 2000, sell_price: 0, expiry: '2027-01-31', batch: '', strips_per_box: 0, ...o });
+  const lines = C.invoiceLines(s.products, { items: [item({ name: 'دَواء', match: 1 }), item({ name: 'جديد', line_total: 9999 }), item({ name: 'جديد' })] });
+  assert.equal(lines[0].productId, 'p');
+  assert.deepEqual([lines[1].productId, lines[1].sellBox, !!lines[1].warn], ['', 1250, true]);
+  const r = C.makeDraftPurchase(s, { lines, paid: '' });
+  apply(s, r.changes);
+  assert.deepEqual([r.added, s.products.length, s.batches.length, r.purchase.total], [1, 2, 3, 6000]);
+  assert.throws(() => C.makeDraftPurchase(s, { lines: [{ ...lines[1], name: 'آخر', sellBox: '' }] }), /سعر البيع/);
+});
