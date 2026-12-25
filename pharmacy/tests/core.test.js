@@ -91,3 +91,12 @@ test('مرتجع وقت إدخال القائمة ينقص المدفوع', () =
     assert.deepEqual([rep.purchases, rep.cash], [3000, -3000]);
   }
 });
+
+test('قراءة مجانية: تطلع الكمية والسعر من الحساب بأي ترتيب', () => {
+  const d = C.parseOCR('مذخر الثريا\nParacetamol 500mg  ١٠  2,000  20,000  05/2028\n 1 | Amoxil cap 500 45000 9 5000 12/27\nDrug unclear 7 3000 2027-01-15\nالمجموع 65,000');
+  assert.deepEqual(d.items.map(i => [i.name, i.boxes, i.unit_cost, i.expiry]), [
+    ['Paracetamol 500mg', 10, 2000, '2028-05-31'], ['Amoxil cap 500', 9, 5000, '2027-12-31'], ['Drug unclear', 0, 0, '2027-01-15']]);
+  const g = C.parseOCR('باراسيتول 500 10 2000 2000005/2028').items[0];
+  assert.deepEqual([g.name, g.boxes, g.unit_cost, g.expiry], ['باراسيتول 500', 10, 2000, '2028-05-31']);
+  assert.equal(C.fuzzyMatch([{ name: 'Paracetamol 250mg' }, { name: 'Paracetamol 500mg' }], 'Paracetamo1 500mg'), 2);
+});

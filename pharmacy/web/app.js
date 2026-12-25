@@ -322,16 +322,31 @@ async function scanInvoice(files) {
   dlgCleanup = () => stop.abort();
   try {
     const prods = S.products.filter(p => p.active !== false);
-    const data = await readInvoice(files, prods, stop.signal);
+    const ai = !!localStorage.getItem(KEY);
+    let data, text = '';
+    if (ai) data = await readInvoice(files, prods, stop.signal);
+    else {
+      stop.signal.addEventListener('abort', () => stopOcr());
+      text = await ocrRead(files, t => { const p = $('p', dlg); if (p) p.textContent = t; });
+      data = C.parseOCR(text);
+      data.items.forEach(i => i.match = C.fuzzyMatch(prods, i.name));
+    }
     if (stop.signal.aborted) return;
+    draft.text = text;
+    if (!data.items.length) {
+      dlgCleanup = null; draw();
+      return modal(`<h2>ما گدرت أطلع مواد من الصورة</h2><p class="mut">جرب صورة أوضح ومستقيمة. هذا النص اللي انقرا:</p><textarea rows="12" readonly>${esc(text)}</textarea>`);
+    }
     const lines = C.invoiceLines(prods, data, settings().markup ?? 25);
     const sup = S.parties.find(p => p.type === 'supplier' && C.norm(p.name) === C.norm(data.supplier));
     draft.lines.push(...lines);
     draft.pages.push(...files.map(f => ({ url: URL.createObjectURL(f), pdf: f.type === 'application/pdf' })));
     draft.invoiceNo ||= data.invoice_no;
     if (sup) draft.supplierId ||= sup.id; else draft.newSupplier = data.supplier.trim();
+    if (!ai) draft.newSupplier = '';
     const sum = C.sum(lines, l => l.boxes * l.costBox);
     draft.notes = [
+      ai ? '' : 'قراءة مجانية: راجع كل اسم ورقم وية الورقة. البونص والمذخر ورقم القائمة تدخلها بإيدك',
       data.is_return_note ? 'هذي تبين قائمة مرتجع مو شراء. لا تحفظها، سجل المرتجع من «القوائم السابقة» على القائمة الأصلية' : '',
       !['', 'IQD'].includes(data.currency.toUpperCase()) && !/دينار|د\.?ع/.test(data.currency) ? `العملة بالقائمة ${data.currency}، حوّل الأسعار للدينار` : '',
       data.total && Math.abs(sum - data.total) > 1 ? `مجموع السطور ${money(sum)} ومجموع القائمة المكتوب ${data.total}` : '',
@@ -346,7 +361,7 @@ async function scanInvoice(files) {
 VIEWS.purchases = el => {
   const prods = S.products.filter(p => p.active !== false).sort((a, b) => a.name.localeCompare(b.name));
   el.innerHTML = `<section class="card"><h2>قائمة شراء جديدة</h2>
-    <div class="row" style="margin-bottom:10px"><button class="pri" id="shot">📄 سكانر القائمة</button>${draft.pages.length ? '<button id="orig">👁 شوف الأصل</button>' : ''}${draft.lines.length ? '<button class="bad" id="clear">تفريغ القائمة</button>' : ''}</div>
+    <div class="row" style="margin-bottom:10px"><button class="pri" id="shot">📄 سكانر القائمة</button>${draft.pages.length ? '<button id="orig">👁 شوف الأصل</button>' : ''}${draft.text ? '<button id="raw">📝 النص المقروء</button>' : ''}${draft.lines.length ? '<button class="bad" id="clear">تفريغ القائمة</button>' : ''}</div>
     ${draft.newSupplier && !draft.supplierId ? `<p class="warn-t">المذخر «${esc(draft.newSupplier)}» غير مسجل، راح يتسجل وية الحفظ (أو اختر من القائمة).</p>` : ''}
     ${(draft.notes || []).map(n => `<p class="warn-t">⚠ ${esc(n)}</p>`).join('')}
     <div class="row"><label>المذخر<select data-h="supplierId">${options(S.parties.filter(p => p.type === 'supplier'), draft.supplierId, 'بدون')}</select></label><button id="ns">+ مذخر</button>
@@ -390,6 +405,8 @@ VIEWS.purchases = el => {
     if (!files) return;
     draft.retry = files; await scanInvoice(files); draft.retry = null;
   });
+  const raw = $('#raw');
+  if (raw) raw.onclick = () => modal(`<h2>النص المقروء</h2><textarea rows="14" readonly>${esc(draft.text)}</textarea>`);
   const orig = $('#orig');
   if (orig) orig.onclick = () => modal(`<h2>القائمة الأصلية</h2>${draft.pages.map(p => p.pdf ? '<p class="mut">ملف PDF (افتحه من جهازك)</p>' : `<img src="${p.url}" alt="صفحة من القائمة" style="width:100%">`).join('')}`);
   const clear = $('#clear');
@@ -547,8 +564,9 @@ function userForm() {
 }
 VIEWS.settings = el => {
   const s = settings();
-  el.innerHTML = `<form class="card" id="af"><h2>قراءة القوائم بالذكاء الاصطناعي</h2>
-      <p class="mut">${localStorage.getItem(KEY) ? '✅ المفتاح محفوظ على هذا الجهاز' : 'تحتاج مفتاح API من platform.claude.com (حساب مدفوع حسب الاستعمال، منفصل عن اشتراك Claude). صورة القائمة وأسماء موادك تنرسل لشركة Anthropic حتى تنقرا.'}</p>
+  el.innerHTML = `<form class="card" id="af"><h2>قراءة القوائم</h2>
+      <p>${localStorage.getItem(KEY) ? 'الحالية: <b>الذكاء الاصطناعي</b> (مدفوعة)' : 'الحالية: <b>المجانية</b> — على الجهاز بدون نت ولا اشتراك'}</p>
+      <p class="mut">${localStorage.getItem(KEY) ? '✅ المفتاح محفوظ على هذا الجهاز' : 'اختياري لدقة أعلى: مفتاح API من platform.claude.com (حساب مدفوع حسب الاستعمال، منفصل عن اشتراك Claude). صورة القائمة وأسماء موادك تنرسل لشركة Anthropic حتى تنقرا.'}</p>
       <div class="form">${field('مفتاح API', 'key', '', 'type="password" autocomplete="off" placeholder="sk-ant-..."')}${num('نسبة الربح المقترحة للمواد الجديدة %', 'markup', s.markup ?? 25)}</div>
       <div class="foot">${localStorage.getItem(KEY) ? '<button type="button" class="bad" id="delkey">حذف المفتاح</button>' : ''}<button class="pri">حفظ</button></div></form>
     <form class="card" id="sf" style="margin-top:12px"><h2>بيانات الصيدلية</h2><div class="form">${field('الاسم', 'name', s.name)}${field('الهاتف', 'phone', s.phone)}${field('العنوان', 'address', s.address)}${field('سطر أسفل الوصل', 'note', s.note)}${num('تنبيه النفاد قبل (يوم)', 'expiryDays', s.expiryDays)}</div><div class="foot"><button class="pri">حفظ</button></div></form>

@@ -193,6 +193,52 @@ function invoiceLines(products, data, markup = 25) {
   });
 }
 
+// يحول نص OCR إلى نفس شكل نتيجة الذكاء الاصطناعي. ترتيب الأعمدة مو معروف،
+// فنعتمد على الحساب: كمية × سعر = مبلغ. اللي ما يتأكد بالحساب ينترك فارغ للمستخدم.
+function parseOCR(text) {
+  const latin = String(text).replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace(/٫/g, '.').replace(/٬/g, ',').replace(/[\u200e\u200f\u061c\u202a-\u202e|\[\]_]/g, ' ');
+  const items = [];
+  const iso = (y, m, d) => { y = +y < 100 ? 2000 + +y : +y; m = +m; if (m < 1 || m > 12 || y < 2020 || y > 2045) return ''; return `${y}-${String(m).padStart(2, '0')}-${String(d || new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
+  for (let line of latin.split('\n')) {
+    if (/المجموع|الإجمالي|الاجمالي|الصافي|total|رقم القائمة|التاريخ|هاتف/i.test(line)) continue;
+    let expiry = '';
+    // المبلغ والتاريخ أحياناً ينقرون ملزوقين: 2000005/2028
+    line = line.replace(/(\d)((?:0[1-9]|1[0-2])[-/]20\d\d)\b/, '$1 $2');
+    line = line.replace(/\b(20\d\d)[-/.](\d{1,2})(?:[-/.](\d{1,2}))?\b/, (all, y, m, d) => (expiry = iso(y, m, d)) ? ' ' : all);
+    if (!expiry) line = line.replace(/\b(?:(\d{1,2})[-/.])?(\d{1,2})[-/.](20\d\d|\d\d)\b/, (all, d, m, y) => (expiry = iso(y, m, d)) ? ' ' : all);
+    const nums = [], words = [];
+    for (const t of line.split(/\s+/).filter(Boolean)) {
+      if (/^\d{1,3}(,\d{3})+$|^\d+(\.\d+)?$/.test(t)) nums.push(Number(t.replace(/,/g, '')));
+      else if (/[\p{L}]{2,}|\d+[\p{L}%]+/u.test(t)) words.push(t);
+    }
+    if (!words.some(w => /\p{L}{3,}/u.test(w)) || nums.length + (expiry ? 1 : 0) < 2) continue;
+    let found = null;
+    for (let a = 0; a < nums.length && !found; a++) for (let b = 0; b < nums.length && !found; b++) for (let c = 0; c < nums.length; c++) {
+      const [q, price, total] = [nums[a], nums[b], nums[c]];
+      if (a !== b && b !== c && a !== c && Number.isInteger(q) && q > 0 && q < price && price >= 100 && q * price === total) { found = { q, price, total, used: [a, b, c] }; break; }
+    }
+    // العيار مكتوب منفصل عن الاسم (مثل 500) يبقى ويا الاسم
+    const strength = found ? nums.filter((n, i) => !found.used.includes(i) && n >= 50) : [];
+    items.push({ name: [...words, ...strength.slice(0, 1)].join(' '), scientific_name: '', barcode: '', match: 0,
+      boxes: found ? found.q : 0, bonus: 0, unit_cost: found ? found.price : 0, line_total: found ? found.total : 0,
+      sell_price: 0, expiry, batch: '', strips_per_box: 0, returned: 0 });
+  }
+  return { supplier: '', invoice_no: '', currency: '', total: 0, is_return_note: false, items };
+}
+// أقرب مادة موجودة لاسم مقروء بيه أخطاء، بشرط نفس أرقام العيار
+function fuzzyMatch(products, name) {
+  const grams = t => { const n = norm(t), g = new Set(); for (let i = 0; i < n.length - 1; i++) g.add(n.slice(i, i + 2)); return g; };
+  const digits = t => (String(t).match(/\d{2,}/g) || []).join();  // رقم مفرد غالباً غلطة قراءة (l ← 1)
+  const a = grams(name); let best = 0, score = 0.75;
+  products.forEach((p, i) => {
+    const b = grams(p.name); let same = 0;
+    for (const x of a) if (b.has(x)) same++;
+    const s = 2 * same / (a.size + b.size || 1);
+    if (s >= score && digits(p.name) === digits(name)) { score = s; best = i + 1; }
+  });
+  return best;
+}
+
 // ينشئ المواد الجديدة ويسجل الشراء سوية: يا الكل ينحفظ يا ولا شي
 function makeDraftPurchase(s, draft) {
   const products = [...s.products], added = [];
@@ -250,6 +296,6 @@ const toCSV = rows => '\uFEFF' + rows.map(r => r.map(v => {
   return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }).join(',')).join('\r\n');
 
-const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, makePurchaseReturn, purchaseDebt, makeDraftPurchase, invoiceLines, norm, saleDebt, balance, report, alerts, parseCSV, toCSV };
+const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, makePurchaseReturn, purchaseDebt, makeDraftPurchase, invoiceLines, parseOCR, fuzzyMatch, norm, saleDebt, balance, report, alerts, parseCSV, toCSV };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
