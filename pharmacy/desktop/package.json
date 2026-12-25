@@ -1,0 +1,42 @@
+{
+  "name": "saydaliyati",
+  "productName": "Saydaliyati",
+  "version": "1.0.0",
+  "description": "نظام مبيعات صيدلية",
+  "author": "Saydaliyati",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "iq.saydaliyati.pos",
+    "productName": "Saydaliyati",
+    "files": [
+      "main.js",
+      "package.json",
+      {
+        "from": "../web",
+        "to": "web"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "../web/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Saydaliyati-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "Saydaliyati-Portable.exe"
+    }
+  }
+}

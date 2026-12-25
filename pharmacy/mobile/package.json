@@ -1,0 +1,20 @@
+{
+  "name": "saydaliyati-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "www": "node setup.mjs www",
+    "android": "node setup.mjs www && node setup.mjs android",
+    "ios": "node setup.mjs www && node setup.mjs ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+desktop/dist/
+mobile/www/
+mobile/android/
+mobile/ios/
