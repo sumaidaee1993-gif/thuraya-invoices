@@ -65,3 +65,29 @@ test('قائمة مقروءة: تطابق الموجود وتنشئ الجديد
   assert.deepEqual([r.added, s.products.length, s.batches.length, r.purchase.total], [1, 2, 3, 6000]);
   assert.throws(() => C.makeDraftPurchase(s, { lines: [{ ...lines[1], name: 'آخر', sellBox: '' }] }), /سعر البيع/);
 });
+
+test('مرتجع المشتريات: جزئي وكلي، دين ونقد ومخزن', () => {
+  const s = fresh();
+  const line = { productId: 'p', boxes: 4, bonus: 1, costBox: 1000, expiry: '2027-01-01' };
+  apply(s, C.makePurchase(s, { supplierId: 's', lines: [line], paid: 1000, now }).changes);
+  const id = s.purchases[0].id, sup = s.parties[1];
+  const a = C.makePurchaseReturn(s, { purchaseId: id, qtys: [{ boxes: 1 }], now }); apply(s, a.changes);
+  assert.deepEqual([a.ret.debtCut, a.ret.cash, s.batches[0].qty, C.balance(s, sup)], [1000, 0, 12, 2000]);
+  assert.equal(Math.round(s.batches[0].qty * s.batches[0].costUnit), 3000);
+  assert.throws(() => C.makePurchaseReturn(s, { purchaseId: id, qtys: [{ boxes: 4 }] }), /أكبر/);
+  const b = C.makePurchaseReturn(s, { purchaseId: id, qtys: [{ boxes: 3, bonus: 1 }], now }); apply(s, b.changes);
+  assert.deepEqual([b.ret.debtCut, b.ret.cash, s.batches[0].qty, C.balance(s, sup)], [2000, 1000, 0, 0]);
+  const rep = C.report(s, '2026-06-01', '2026-06-01');
+  assert.deepEqual([rep.purchases, rep.cash], [0, 0]);
+});
+
+test('مرتجع وقت إدخال القائمة ينقص المدفوع', () => {
+  for (const supplierId of ['s', '']) {
+    const s = fresh();
+    const r = C.makeDraftPurchase(s, { supplierId, paid: '', lines: [{ productId: 'p', boxes: 4, bonus: 0, costBox: 1000, expiry: '2027-01-01', retBoxes: 1 }] });
+    apply(s, r.changes);
+    assert.deepEqual([s.batches.length, s.batches[0].qty, C.balance(s, s.parties[1])], [1, 9, 0]);
+    const d = C.day(), rep = C.report(s, d, d);
+    assert.deepEqual([rep.purchases, rep.cash], [3000, -3000]);
+  }
+});

@@ -4,10 +4,10 @@ const KEY = 'ph-ai-key';   // بالجهاز فقط، وما يدخل بالنس
 const obj = props => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props });
 const str = { type: 'string' }, int = { type: 'integer' }, dec = { type: 'number' };
 const INVOICE_SCHEMA = obj({
-  supplier: str, invoice_no: str, currency: str, total: dec,
+  supplier: str, invoice_no: str, currency: str, total: dec, is_return_note: { type: 'boolean' },
   items: { type: 'array', items: obj({
     name: str, scientific_name: str, barcode: str, match: int, boxes: int, bonus: int, unit_cost: dec, line_total: dec,
-    sell_price: dec, expiry: str, batch: str, strips_per_box: int,
+    sell_price: dec, expiry: str, batch: str, strips_per_box: int, returned: int,
   }) },
 });
 const PROMPT = `هذه صور قائمة شراء أدوية من مذخر في العراق (قد تكون بالعربي أو الإنكليزي، وقد تكون عدة صفحات لنفس القائمة).
@@ -17,6 +17,8 @@ const PROMPT = `هذه صور قائمة شراء أدوية من مذخر في 
 - expiry: بصيغة YYYY-MM-DD. إذا مكتوب شهر وسنة فقط فخذ آخر يوم بالشهر.
 - sell_price: سعر البيع للجمهور إذا كان مطبوعاً بالقائمة.
 - strips_per_box: عدد الأشرطة بالعلبة فقط إذا كان واضحاً من القائمة.
+- returned: عدد العلب المؤشر عليها بالقائمة كمرتجع (مكتوب أو مشطوب بخط اليد مع ذكر الإرجاع)، وإلا 0.
+- is_return_note: صح فقط إذا كانت الورقة كلها «قائمة مرتجع» وليست قائمة شراء.
 - أي قيمة غير موجودة أو غير مقروءة: اتركها نصاً فارغاً أو 0. لا تخمّن الأرقام ولا التواريخ.
 - match: رقم المادة من «موادي» إذا كانت نفس الدواء بنفس العيار والشكل والشركة، وإلا 0. عند الشك 0.`;
 

@@ -332,6 +332,7 @@ async function scanInvoice(files) {
     if (sup) draft.supplierId ||= sup.id; else draft.newSupplier = data.supplier.trim();
     const sum = C.sum(lines, l => l.boxes * l.costBox);
     draft.notes = [
+      data.is_return_note ? 'هذي تبين قائمة مرتجع مو شراء. لا تحفظها، سجل المرتجع من «القوائم السابقة» على القائمة الأصلية' : '',
       !['', 'IQD'].includes(data.currency.toUpperCase()) && !/دينار|د\.?ع/.test(data.currency) ? `العملة بالقائمة ${data.currency}، حوّل الأسعار للدينار` : '',
       data.total && Math.abs(sum - data.total) > 1 ? `مجموع السطور ${money(sum)} ومجموع القائمة المكتوب ${data.total}` : '',
     ].filter(Boolean);
@@ -352,16 +353,21 @@ VIEWS.purchases = el => {
       <label>رقم القائمة<input data-h="invoiceNo" value="${esc(draft.invoiceNo)}"></label></div>
     <div class="row" style="margin-top:8px"><label>أضف مادة (اكتب الاسم أو امسح الباركود)<input id="pick" list="plist" autocomplete="off"></label><datalist id="plist">${prods.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist><button id="add" class="pri">إضافة</button><button id="np">+ مادة جديدة</button></div>
     <div id="lines"></div>
+    ${draft.lines.length ? '<div class="row" style="margin-top:8px"><button class="bad" id="retall">↩ القائمة كلها مرتجعة</button><button id="retnone">إلغاء المرتجع</button></div>' : ''}
     <div class="row" style="margin-top:8px"><label>الواصل (فارغ = كامل)<input data-h="paid" type="number" min="0" value="${esc(draft.paid)}"></label><div class="total"><span id="tot"></span></div><button class="pri" id="save">حفظ القائمة</button></div></section>
-    <h3>القوائم السابقة</h3>${table(['التاريخ', 'المذخر', 'رقم القائمة', 'المبلغ', 'الواصل', ''], [...S.purchases].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100).map(p => `<tr><td>${when(p.date)}</td><td>${esc(S.parties.find(x => x.id === p.supplierId)?.name || '—')}</td><td>${esc(p.invoiceNo)}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td class="a"><button class="sm" data-v="${p.id}">عرض</button></td></tr>`))}`;
-  const total = () => $('#tot').textContent = money(C.sum(draft.lines, l => (Number(l.boxes) || 0) * (Number(l.costBox) || 0)));
+    <h3>القوائم السابقة</h3>${table(['التاريخ', 'المذخر', 'رقم القائمة', 'المبلغ', 'الواصل', 'المرتجع', ''], [...S.purchases].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100).map(p => `<tr><td>${when(p.date)}</td><td>${esc(S.parties.find(x => x.id === p.supplierId)?.name || '—')}</td><td>${esc(p.invoiceNo)}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td class="warn-t">${p.returns?.length ? money(C.sum(p.returns, r => r.amount)) : ''}</td><td class="a"><button class="sm" data-v="${p.id}">عرض / إرجاع</button></td></tr>`))}`;
+  const total = () => {
+    const all = C.sum(draft.lines, l => (Number(l.boxes) || 0) * (Number(l.costBox) || 0));
+    const back = C.sum(draft.lines, l => (Number(l.retBoxes) || 0) * (Number(l.costBox) || 0));
+    $('#tot').textContent = back ? `الصافي ${money(all - back)} (مرتجع ${money(back)})` : money(all);
+  };
   const lines = () => {
     $('#lines').innerHTML = draft.lines.map((l, i) => `<div class="card" data-i="${i}" style="margin-top:8px">
       ${l.printed ? `<small>${i + 1}. بالقائمة: ${esc(l.printed)}</small><label>المادة<select data-match>${options(prods, l.productId, '➕ مادة جديدة')}</select></label>` : `<b>${esc(S.products.find(p => p.id === l.productId)?.name)}</b>`}
       ${l.warn ? `<p class="warn-t">⚠ ${esc(l.warn)}</p>` : ''}
       ${l.productId ? '' : `<div class="row">${[['name', 'اسم المادة الجديدة', 'text'], ['sellBox', 'سعر بيع العلبة', 'number'], ['unitsPerBox', 'أشرطة بالعلبة', 'number']].map(([k, t, ty]) => `<label>${t}<input data-k="${k}" type="${ty}" min="0" value="${esc(l[k])}"></label>`).join('')}</div>`}
       <div class="row">
-      ${[['boxes', 'علب', 'number'], ['bonus', 'بونص', 'number'], ['costBox', 'شراء العلبة', 'number'], ['expiry', 'تاريخ النفاد', 'date'], ['batch', 'رقم الوجبة', 'text']].map(([k, t, ty]) => `<label>${t}<input data-k="${k}" type="${ty}" min="0" value="${esc(l[k])}"></label>`).join('')}
+      ${[['boxes', 'علب', 'number'], ['bonus', 'بونص', 'number'], ['costBox', 'شراء العلبة', 'number'], ['expiry', 'تاريخ النفاد', 'date'], ['batch', 'رقم الوجبة', 'text'], ['retBoxes', '↩ مرتجع (علب)', 'number'], ['retBonus', '↩ مرتجع بونص', 'number']].map(([k, t, ty]) => `<label>${t}<input data-k="${k}" type="${ty}" min="0" value="${esc(l[k])}"></label>`).join('')}
       <button class="bad">✕</button></div></div>`).join('');
     $$('[data-i]', el).forEach(row => {
       const l = draft.lines[row.dataset.i];
@@ -390,6 +396,8 @@ VIEWS.purchases = el => {
   if (clear) clear.onclick = () => confirmBox('تفريغ القائمة الحالية؟', () => { draft = emptyDraft(); draw(); });
   $$('[data-h]', el).forEach(i => i.oninput = () => draft[i.dataset.h] = i.value);
   $('#add').onclick = pickNow;
+  const setReturns = all => () => { draft.lines.forEach(l => { l.retBoxes = all ? l.boxes : ''; l.retBonus = all ? l.bonus : ''; }); draw(); };
+  if (draft.lines.length) { $('#retall').onclick = setReturns(true); $('#retnone').onclick = setReturns(false); }
   $('#pick').onkeydown = e => { if (e.key === 'Enter') pickNow(); };
   $('#np').onclick = () => productForm({}, p => { draw(); draft.lines.push({ productId: p.id, boxes: '', bonus: '', costBox: '', expiry: '', batch: '' }); draw(); });
   $('#ns').onclick = () => partyForm('supplier', {}, p => { draft.supplierId = p.id; draw(); });
@@ -402,7 +410,7 @@ VIEWS.purchases = el => {
         const party = { id: C.uid(), type: 'supplier', name: draft.newSupplier, phone: '', opening: 0 };
         supplierId = party.id; extra.push(['parties', party]);
       }
-      const { changes, added } = C.makeDraftPurchase(S, { ...draft, supplierId, lines: draft.lines.map(l => ({ ...l, boxes: Number(l.boxes), bonus: Number(l.bonus), costBox: Number(l.costBox) })), paid: draft.paid === '' ? '' : Number(draft.paid) });
+      const { changes, added } = C.makeDraftPurchase(S, { ...draft, supplierId, lines: draft.lines.map(l => ({ ...l, boxes: Number(l.boxes), bonus: Number(l.bonus), costBox: Number(l.costBox), retBoxes: Number(l.retBoxes), retBonus: Number(l.retBonus) })), paid: draft.paid === '' ? '' : Number(draft.paid) });
       await commit([...extra, ...changes]); draft = emptyDraft(); draw(); toast(`انحفظت القائمة وانضافت للمخزن${added ? ` (${added} مادة جديدة)` : ''}`);
     } finally { busy = false; }
   };
@@ -411,12 +419,27 @@ VIEWS.purchases = el => {
     if (dup) return confirmBox(`القائمة رقم ${draft.invoiceNo} مسجلة قبل. تحفظها مرة ثانية؟`, save);
     return save();
   });
-  $$('[data-v]', el).forEach(b => b.onclick = () => {
-    const p = S.purchases.find(x => x.id === b.dataset.v);
-    modal(`<h2>قائمة ${esc(p.invoiceNo)}</h2>${table(['المادة', 'علب', 'بونص', 'سعر', 'النفاد'], p.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.boxes}</td><td>${i.bonus}</td><td>${money(i.costBox)}</td><td>${i.expiry}</td></tr>`))}`);
-  });
+  $$('[data-v]', el).forEach(b => b.onclick = () => purchaseView(S.purchases.find(x => x.id === b.dataset.v)));
   lines();
 };
+
+function purchaseView(p) {
+  const left = i => ({ boxes: i.boxes - (i.retBoxes || 0), bonus: i.bonus - (i.retBonus || 0) });
+  const can = p.items.some(i => left(i).boxes + left(i).bonus > 0);
+  const input = (name, max) => `<input type="number" min="0" max="${max}" name="${name}" ${max ? '' : 'disabled'} style="width:80px">`;
+  const form = modal(`<h2>قائمة ${esc(p.invoiceNo)}</h2><p class="mut">${when(p.date)} — ${esc(S.parties.find(x => x.id === p.supplierId)?.name || 'بدون مذخر')}</p>
+    ${table(['المادة', 'علب', 'بونص', 'سعر', 'النفاد', 'راجع سابقاً', 'أرجع علب', 'أرجع بونص'], p.items.map((i, n) => `<tr><td>${esc(i.name)}</td><td>${i.boxes}</td><td>${i.bonus}</td><td>${money(i.costBox)}</td><td>${i.expiry}</td><td>${(i.retBoxes || 0) + (i.retBonus || 0)}</td><td>${input('b' + n, left(i).boxes)}</td><td>${input('f' + n, left(i).bonus)}</td></tr>`))}
+    <p>المبلغ <b>${money(p.total)}</b> · الواصل ${money(p.paid)} · الباقي ${money(C.purchaseDebt(p))}</p>
+    ${can ? '<button type="button" data-all>إرجاع كلي</button>' : ''}`,
+  can ? async v => {
+    const { ret, changes } = C.makePurchaseReturn(S, { purchaseId: p.id, qtys: p.items.map((_, n) => ({ boxes: Number(v['b' + n] || 0), bonus: Number(v['f' + n] || 0) })), userId: user.id });
+    await commit(changes); draw();
+    toast(`تم المرتجع ${money(ret.amount)}: ${money(ret.debtCut)} من الدين و ${money(ret.cash)} نقد يرجعه المذخر`);
+  } : null, 'تنفيذ المرتجع');
+  const all = $('[data-all]', form);
+  // يملي الحقول بكل الباقي، والتنفيذ يبقى بزر منفصل
+  if (all) all.onclick = () => p.items.forEach((i, n) => { form['b' + n].value = left(i).boxes || ''; form['f' + n].value = left(i).bonus || ''; });
+}
 
 /* ---------- الفواتير والراجع ---------- */
 function saleView(sale) {

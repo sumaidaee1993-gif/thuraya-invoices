@@ -93,8 +93,9 @@ function makePurchase(s, { supplierId = '', invoiceNo = '', lines, paid, now = n
     if (!(boxes + bonus)) fail(`الكمية صفر: ${p.name}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.expiry || '')) fail(`أدخل تاريخ النفاد: ${p.name}`);
     const units = (boxes + bonus) * upb(p);
-    changes.push(['batches', { id: uid(), productId: p.id, batch: l.batch || '', expiry: l.expiry, qty: units, costUnit: boxes * costBox / units }]);
-    return { productId: p.id, name: p.name, boxes, bonus, costBox, batch: l.batch || '', expiry: l.expiry };
+    const batchId = uid();
+    changes.push(['batches', { id: batchId, productId: p.id, batch: l.batch || '', expiry: l.expiry, qty: units, costUnit: boxes * costBox / units }]);
+    return { productId: p.id, name: p.name, boxes, bonus, costBox, batch: l.batch || '', expiry: l.expiry, batchId, retBoxes: 0, retBonus: 0 };
   });
   const total = sum(items, i => i.boxes * i.costBox);
   paid = paid === undefined || paid === '' ? total : Math.min(int(paid, 'الواصل'), total);
@@ -103,23 +104,55 @@ function makePurchase(s, { supplierId = '', invoiceNo = '', lines, paid, now = n
   return { purchase, changes: [['purchases', purchase], ...changes] };
 }
 
+// المبلغ الباقي بذمتنا على قائمة شراء بعد المرتجع
+const purchaseDebt = p => p.total - p.paid - sum(p.returns || [], r => r.debtCut);
+
+// مرتجع للمذخر، جزئي أو كلي. qtys بنفس ترتيب مواد القائمة: { boxes, bonus }
+function makePurchaseReturn(s, { purchaseId, qtys, userId = '', now = new Date().toISOString() }) {
+  const old = s.purchases.find(x => x.id === purchaseId) || fail('القائمة غير موجودة');
+  const purchase = { ...old, items: old.items.map(i => ({ ...i })) };
+  const touched = new Map(), items = [];
+  let amount = 0;
+  purchase.items.forEach((it, idx) => {
+    const boxes = int(qtys[idx]?.boxes || 0, 'المرتجع'), bonus = int(qtys[idx]?.bonus || 0, 'مرتجع البونص');
+    if (!boxes && !bonus) return;
+    if (boxes > it.boxes - (it.retBoxes || 0) || bonus > it.bonus - (it.retBonus || 0)) fail(`المرتجع أكبر من المشترى: ${it.name}`);
+    const p = s.products.find(x => x.id === it.productId) || fail('المادة غير موجودة');
+    const b = touched.get(it.batchId) || { ...(s.batches.find(x => x.id === it.batchId) || fail('الوجبة غير موجودة')) };
+    const units = (boxes + bonus) * upb(p);
+    if (units > b.qty) fail(`ما يصير ترجع أكثر من الموجود بالمخزن: ${it.name} (الموجود ${qtyText(p, b.qty)})`);
+    const value = boxes * it.costBox;
+    // كلفة الباقي تتعدل حتى قيمة المخزن تطابق اللي دفعناه فعلاً
+    if (b.qty > units) b.costUnit = Math.max(0, b.qty * b.costUnit - value) / (b.qty - units);
+    b.qty -= units; touched.set(b.id, b);
+    it.retBoxes = (it.retBoxes || 0) + boxes; it.retBonus = (it.retBonus || 0) + bonus; amount += value;
+    items.push({ idx, name: it.name, boxes, bonus });
+  });
+  if (!items.length) fail('حدد كمية المرتجع');
+  const debtCut = Math.min(amount, Math.max(0, purchaseDebt(old)));
+  const ret = { id: uid(), date: now, userId, items, amount, debtCut, cash: amount - debtCut };
+  purchase.returns = [...(old.returns || []), ret];
+  return { purchase, ret, changes: [['purchases', purchase], ...[...touched.values()].map(b => ['batches', b])] };
+}
+
 function balance(s, party) {
   const pays = sum(s.payments.filter(x => x.partyId === party.id), x => x.amount);
   const debt = party.type === 'customer'
     ? sum(s.sales.filter(x => x.customerId === party.id), x => x.total - x.paid) - sum(s.returns.filter(r => r.customerId === party.id), r => r.debtCut)
-    : sum(s.purchases.filter(x => x.supplierId === party.id), x => x.total - x.paid);
+    : sum(s.purchases.filter(x => x.supplierId === party.id), purchaseDebt);
   return (party.opening || 0) + debt - pays;
 }
 
 function report(s, from, to) {
   const In = x => { const d = day(x.date); return d >= from && d <= to; };
   const sales = s.sales.filter(In), rets = s.returns.filter(In), purchases = s.purchases.filter(In), pays = s.payments.filter(In), exps = s.expenses.filter(In);
+  const supRets = s.purchases.flatMap(p => p.returns || []).filter(In);
   const isCust = id => s.parties.find(p => p.id === id)?.type === 'customer';
   const revenue = sum(sales, x => x.total) - sum(rets, x => x.amount);
   const cogs = Math.round(sum(sales, x => sum(x.items, i => sum(i.alloc, a => a.units * a.cost))) - sum(rets, r => r.cost));
   const expenses = sum(exps, x => x.amount);
   const cash = sum(sales, x => x.paid) - sum(rets, r => r.cash) + sum(pays.filter(p => isCust(p.partyId)), p => p.amount)
-    - sum(pays.filter(p => !isCust(p.partyId)), p => p.amount) - sum(purchases, p => p.paid) - expenses;
+    - sum(pays.filter(p => !isCust(p.partyId)), p => p.amount) - sum(purchases, p => p.paid) + sum(supRets, r => r.cash) - expenses;
   const top = new Map();
   for (const x of sales) for (const i of x.items) {
     const t = top.get(i.productId) || { name: i.name, units: 0, value: 0 };
@@ -130,7 +163,7 @@ function report(s, from, to) {
     if (t) { t.units -= i.qty * (it.units / it.qty); t.value -= i.qty * it.price; }
   }
   return { count: sales.length, revenue, cogs, gross: revenue - cogs, expenses, net: revenue - cogs - expenses, cash,
-    purchases: sum(purchases, x => x.total), top: [...top.values()].sort((a, b) => b.value - a.value).slice(0, 15) };
+    purchases: sum(purchases, x => x.total) - sum(supRets, r => r.amount), top: [...top.values()].sort((a, b) => b.value - a.value).slice(0, 15) };
 }
 
 function alerts(s, days = 90, today = day()) {
@@ -153,7 +186,7 @@ function invoiceLines(products, data, markup = 25) {
     const p = byCode || products.find(p => norm(p.name) === norm(i.name)) || products[i.match - 1];
     const boxes = pos(i.boxes), bonus = pos(i.bonus), costBox = pos(i.unit_cost) || (boxes ? pos(i.line_total / boxes) : 0);
     const warn = i.line_total > 0 && Math.abs(boxes * costBox - i.line_total) > 1 ? `المبلغ المكتوب ${i.line_total} ما يطابق الكمية × السعر` : '';
-    return { productId: p ? p.id : '', printed: i.name, boxes, bonus, costBox, batch: i.batch,
+    return { productId: p ? p.id : '', printed: i.name, boxes, bonus, costBox, retBoxes: Math.min(pos(i.returned), boxes) || '', retBonus: '', batch: i.batch,
       expiry: /^\d{4}-\d{2}-\d{2}$/.test(i.expiry) ? i.expiry : '', warn,
       name: i.name, sci: i.scientific_name, barcode: i.barcode, unitsPerBox: pos(i.strips_per_box) || 1,
       sellBox: pos(i.sell_price) || (costBox ? sellFrom(costBox, markup) : '') };
@@ -177,8 +210,22 @@ function makeDraftPurchase(s, draft) {
     }
     return { ...l, productId: p.id };
   });
-  const r = makePurchase({ ...s, products }, { ...draft, lines });
-  return { purchase: r.purchase, added: added.length, changes: [...added.map(p => ['products', p]), ...r.changes] };
+  const qtys = lines.map(l => ({ boxes: int(l.retBoxes || 0, 'المرتجع'), bonus: int(l.retBonus || 0, 'مرتجع البونص') }));
+  const back = lines.reduce((t, l, n) => t + qtys[n].boxes * Number(l.costBox), 0);
+  const total = sum(lines, l => Number(l.boxes) * Number(l.costBox));
+  // المرتجع وقت الاستلام ينقص من اللي ندفعه للمذخر
+  let { paid } = draft;
+  if (draft.supplierId) paid = paid === undefined || paid === '' ? total - back : Math.min(paid, total - back);
+  const r = makePurchase({ ...s, products }, { ...draft, paid, lines });
+  let { purchase } = r, changes = [...added.map(p => ['products', p]), ...r.changes];
+  if (qtys.some(q => q.boxes || q.bonus)) {
+    const state = { ...s, products, purchases: [purchase], batches: r.changes.filter(c => c[0] === 'batches').map(c => c[1]) };
+    const rr = makePurchaseReturn(state, { purchaseId: purchase.id, qtys, now: purchase.date });
+    purchase = rr.purchase;
+    const fixed = new Map([...changes, ...rr.changes].map(c => [c[0] + c[1].id, c]));
+    changes = [...fixed.values()];
+  }
+  return { purchase, added: added.length, changes };
 }
 
 // CSV يفتح بالإكسل
@@ -203,6 +250,6 @@ const toCSV = rows => '\uFEFF' + rows.map(r => r.map(v => {
   return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }).join(',')).join('\r\n');
 
-const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, makeDraftPurchase, invoiceLines, norm, saleDebt, balance, report, alerts, parseCSV, toCSV };
+const api = { uid, day, addDays, sum, upb, stock, batchesOf, qtyText, unitPrice, makeSale, makeReturn, makePurchase, makePurchaseReturn, purchaseDebt, makeDraftPurchase, invoiceLines, norm, saleDebt, balance, report, alerts, parseCSV, toCSV };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
