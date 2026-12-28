@@ -92,7 +92,7 @@ dt{color:var(--mut)}dd{margin:0;text-align:end;font-weight:600}
 .it li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .it b:nth-child(2){text-align:end}.it span{grid-column:1/-1;font-size:14px;color:var(--mut)}
 #login{max-width:420px;padding-top:12vh;display:grid;gap:8px}#login h1{font-size:30px;margin-bottom:12px}#login button{background:var(--acc);color:#10223a;margin-top:8px}#err{color:var(--late);min-height:24px;margin:0}#out,.hb .ins{padding:0;text-decoration:underline;font-size:14px}.hb{display:flex;gap:20px}#login .ins{background:none;border:1px solid var(--line);color:var(--ink)}#how{border:0;border-radius:14px;max-width:min(420px,calc(100% - 32px));background:var(--bg);color:var(--ink);padding:18px}#how::backdrop{background:#0b1726b3}#how h2{margin:0;font-size:20px}#how li{margin:8px 0}#how button{background:var(--acc);color:#10223a;width:100%}
-[hidden],.isrep .nr{display:none!important}
+[hidden],.isrep .nr,.nocash .mny{display:none!important}
 #form{padding:16px 0 0;display:grid;gap:16px}
 fieldset{align-content:start;border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
@@ -149,7 +149,7 @@ legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
   <h1>كشف الفواتير المستحقة</h1>
   <p id="note"></p><div class="hb"><button id="nbtn" hidden>الملاحظات<span class="cnt" id="ncnt" hidden></span></button><button id="out">تسجيل خروج</button><button class="ins" hidden>تثبيت كتطبيق</button></div>
   <div class="sum">
-    <div class="big"><b><span id="late">0</span> <small>د.ع</small></b><p>المتبقي على <span id="nph"></span></p></div>
+    <div class="big"><b><span id="late">0</span> <small id="late-u">د.ع</small></b><p><span id="late-t">المتبقي</span> على <span id="nph"></span></p></div>
     <div id="ages" role="group" aria-label="توزيع الديون حسب أعمارها"></div>
   </div>
 </div></header>
@@ -179,8 +179,8 @@ legend{font-weight:700;padding:0;margin-bottom:6px;color:var(--soon)}
       <label class="l nr">الشروحات 4<select id="n4"></select></label>
     </fieldset>
     <fieldset><legend>الفواتير المطلوبة</legend>
-      <label class="ck"><input type="checkbox" id="debit">المدينة</label>
-      <label class="ck"><input type="checkbox" id="credit">الدائنة</label>
+      <label class="ck mny"><input type="checkbox" id="debit">المدينة</label>
+      <label class="ck mny"><input type="checkbox" id="credit">الدائنة</label>
       <label class="ck"><input type="radio" name="mode" id="m-due" value="due">الفواتير المستحقة</label>
       <label class="ck"><input type="radio" name="mode" id="m-all" value="all">الفواتير غير المدفوعة</label>
     </fieldset>
@@ -233,6 +233,10 @@ let stamp='';
 let nb=()=>'',nl=()=>'',fu=()=>'',paint=()=>{},seenInv=()=>{},noted=()=>null,ntName=()=>'';
 let myRep='';// اسم المندوب إذا الداخل مندوب، فاضي للمدير
 const asRep=n=>{myRep=n;document.body.classList.toggle('isrep',!!n)};
+// المدير يكدر يخفي المبالغ عن مندوب (صلاحية money). السيرفر ما يرسلها أصلاً، وهنا نشيل خاناتها ونعرض الأعداد بدلها
+let cash=true;const MNY=['total','ret','paid','rest','bal','last','cum'],asCash=on=>{cash=on;document.body.classList.toggle('nocash',!on);
+  // قائمة الآيفون ما تخفي option بالـCSS، فلازم ينشال
+  const o=BIG??=$('sort').querySelector('[value=big]');if(!on)o.remove();else if(!o.isConnected)$('sort').lastElementChild.before(o)};let BIG;
 let S=structuredClone(DEF),rows=null,shown=100,msgs=[],refs=[],ages=[],cur=[];
 const data=()=>rows||[];
 // إذا البيان مسجل الاستحقاق بنفس يوم الفاتورة، نضيف مدة السداد اللي يختارها المستخدم
@@ -257,24 +261,25 @@ const state=l=>l>0?`<span class="late">عمرها ${days(l)}</span>`:l===0?'<spa
 function groups(l,key){const m=new Map();for(const r of l){const k=key(r);m.has(k)?m.get(k).push(r):m.set(k,[r])}return [...m.values()]}
 const byAcc=l=>groups(l,r=>r.cid??r.ph+'|'+r.area);
 const ORD={bay:(a,b)=>(b.kind===2)-(a.kind===2)||due(a)-due(b),due:(a,b)=>due(a)-due(b),date:(a,b)=>a.date-b.date,acc:(a,b)=>cmp(a.ph,b.ph)||a.date-b.date,no:(a,b)=>cmp(a.no,b.no),big:(a,b)=>b.rest-a.rest,area:(a,b)=>cmp(a.area||'ي',b.area||'ي')||cmp(a.street,b.street)||cmp(a.ph,b.ph)};
-function message(l){return `السلام عليكم، ${l[0].ph}\nنذكركم بالفواتير التالية:\n\n${l.map(r=>`${r.kind===2?'مرتجع':'فاتورة'}${r.no?' '+r.no:''}: ${iqd(r.rest)}، التاريخ ${dt(r.date)}`).join('\n')}\n\nالمجموع: ${iqd(sum(l))}\nشاكرين تعاونكم.`}
+function message(l){return `السلام عليكم، ${l[0].ph}\nنذكركم بالفواتير التالية:\n\n${l.map(r=>`${r.kind===2?'مرتجع':'فاتورة'}${r.no?' '+r.no:''}${cash?': '+iqd(r.rest):''}، التاريخ ${dt(r.date)}`).join('\n')}\n\n${cash?`المجموع: ${iqd(sum(l))}\n`:''}شاكرين تعاونكم.`}
 function acts(l,one){const n=msgs.push(message(l))-1,tel=String(l[0].tel||'').replace(/\D/g,'');
   // الأرقام التجريبية ما تنرسل لواتساب، فالمستخدم يختار جهة الاتصال بنفسه
   const wa=rows&&tel?tel.replace(/^00/,'').replace(/^0/,'964'):'';
-  return `<div class="act">${sum(l)>0?`<a class="b wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgs[n])}">تذكير واتساب</a>`:''}${tel?`<a class="b" href="tel:${tel}">اتصال <bdi dir="ltr">${tel}</bdi></a>`:''}<button data-copy="${n}">نسخ الكشف</button>${one?`<button data-inv="${refs.push(l[0])-1}">فتح الفاتورة</button>`:`<button data-acc="${refs.push(l)-1}">إرسال الكشف PDF</button>`}</div>`}
+  return `<div class="act">${(cash?sum(l)>0:l.some(r=>r.kind!==2))?`<a class="b wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgs[n])}">تذكير واتساب</a>`:''}${tel?`<a class="b" href="tel:${tel}">اتصال <bdi dir="ltr">${tel}</bdi></a>`:''}<button data-copy="${n}">نسخ الكشف</button>${one?`<button data-inv="${refs.push(l[0])-1}">فتح الفاتورة</button>`:`<button data-acc="${refs.push(l)-1}">إرسال الكشف PDF</button>`}</div>`}
 const sub=(...a)=>a.filter(Boolean).map(esc).join('، ');
-const warn=l=>l.some(r=>r.chk)?'<p class="late">مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان. دقق قبل ما تطالبه.</p>':'';
+const warn=l=>cash&&l.some(r=>r.chk)?'<p class="late">مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان. دقق قبل ما تطالبه.</p>':'';
 // بالشاشة العريضة الكشف جدول بالبنود المختارة، وبالتلفون بطاقات مفتوحة بيها نفس البنود
-const wide=matchMedia('(min-width:900px)'),picked=()=>COL.filter(c=>S.cols.includes(c[0]));
+const wide=matchMedia('(min-width:900px)'),picked=()=>COL.filter(c=>S.cols.includes(c[0])&&(cash||!MNY.includes(c[0])));
+const mats=n=>n?plural(n,'مادة وحدة','مادتين','مواد','مادة'):'';
 // أعمدة الكشف بنفس ترتيب وأسماء كشف البيان. الصفر يطلع فارغ مثل البيان
 const kindT=r=>r.kind===2?'م مبيع':'مبيع',nz=n=>n?num(n):'';
 const REP=[['kind','النوع',kindT],['doc','رقم الوثيقة',r=>r.doc],['no','الرقم المتسلسل',r=>r.no],['ord','رقم الطلبية',r=>r.ord],['ph','الحساب',r=>r.ph],['total','القيمة',r=>num(r.total)],['ret','المردود',r=>nz(r.ret)],['paid','المدفوع',r=>nz(r.paid)],['rest','المتبقي',r=>num(r.rest)],['items','عدد البنود',r=>nz(r.items)],['qty','الكمية',r=>nz(r.qty)],['date','تاريخ الفاتورة',r=>dt(r.date)],['due','تاريخ الاستحقاق',r=>dt(due(r))],['bal','الرصيد',r=>r.bal==null?'':num(r.bal)],['last','تاريخ آخر دفعة',r=>r.lp?dt(r.lpd):''],['last','آخر دفعة',r=>nz(r.lp)],['rep','المندوب',r=>r.rep],['area','المنطقة',r=>r.area],['street','الشارع',r=>r.street],['path','المسلك',r=>r.path],['owner','المالك',r=>r.owner],['n2','الشروحات 2',r=>r.n2],['n3','الشروحات 3',r=>r.n3],['n4','الشروحات 4',r=>r.n4],['memo','شرح الفاتورة',r=>r.memo],['cur','العملة',r=>r.cur||'دينار'],['proj','المشروع',r=>r.proj],['age','عمر الفاتورة',r=>Math.max(0,upto()-r.date)],['cum','التراكمي',r=>num(r.cum)]];
-const fields=k=>REP.filter(c=>k.includes(c[0])),TXT=['ph','memo','proj','rep','area','street','path','owner','n2','n3','n4'];
+const fields=k=>REP.filter(c=>k.includes(c[0])&&(cash||!MNY.includes(c[0]))),TXT=['ph','memo','proj','rep','area','street','path','owner','n2','n3','n4'];
 const totals=l=>({total:num(l.reduce((a,r)=>a+r.total,0)),ret:num(l.reduce((a,r)=>a+(r.ret||0),0)),paid:num(l.reduce((a,r)=>a+(r.paid||0),0)),rest:num(sum(l))});
 function grid(o,l){const C=fields(S.cols),T=totals(l),v=(c,r)=>c[2](r)??'';
-  return `<div class="tw" tabindex="0" role="region" aria-label="جدول الكشف"><table><thead><tr><th>الفاتورة</th><th>ت</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${o.map((r,i)=>{const k=refs.push(r)-1;return `<tr data-inv="${k}"${r.kind===2?' class="ret"':''}><td><button class="lk" data-inv="${k}">فتح</button>${nb(r)}${nl(r)}${r.chk?'<br><span class="late" title="مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان">دقق الرصيد</span>':''}</td><td>${i+1}</td>${C.map(c=>`<td${TXT.includes(c[0])?' class="wr"':''}><bdi>${esc(v(c,r))}</bdi></td>`).join('')}</tr>`}).join('')}</tbody><tfoot><tr><td></td><td></td>${C.map((c,i)=>`<td>${T[c[0]]||(i?'':'المجموع')}</td>`).join('')}</tr></tfoot></table></div>`}
-const card=r=>`<details class="c" open><summary><b>${esc(r.ph)}</b><b>${num(r.rest)}</b><span>${sub(r.no&&'رقم '+r.no,r.area,r.rep)}</span>${state(late(r))}${nb(r)}${nl(r)}</summary><div class="d"><dl class="f">${picked().map(c=>`<div><dt>${c[1]}</dt><dd>${esc(c[2](r)||'—')}</dd></div>`).join('')}</dl>${warn([r])}${acts([r],true)}</div></details>`;
-const phCard=l=>{l.sort(ORD.due);return `<details class="c"><summary><b>${esc(l[0].ph)}</b><b>${num(sum(l))}</b><span>${sub(l[0].area,invs(l.length))}</span>${state(late(l[0]))}</summary><div class="d"><dl>${l.map(r=>`<dt><button class="lk" data-inv="${refs.push(r)-1}">${esc(r.no?'فاتورة '+r.no:'فتح الفاتورة')}</button><br>${esc(r.proj||'')}</dt><dd>${iqd(r.rest)}<br>${state(late(r))}</dd>`).join('')}${l[0].bal!=null&&S.cols.includes('bal')?`<dt>الرصيد النهائي</dt><dd>${iqd(l[0].bal)}</dd>`:''}${l[0].lp&&S.cols.includes('last')?`<dt>آخر دفعة وتاريخها</dt><dd>${iqd(l[0].lp)}، ${dt(l[0].lpd)}</dd>`:''}</dl>${warn(l)}${acts(l)}</div></details>`};
+  return `<div class="tw" tabindex="0" role="region" aria-label="جدول الكشف"><table><thead><tr><th>الفاتورة</th><th>ت</th>${C.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${o.map((r,i)=>{const k=refs.push(r)-1;return `<tr data-inv="${k}"${r.kind===2?' class="ret"':''}><td><button class="lk" data-inv="${k}">فتح</button>${nb(r)}${nl(r)}${cash&&r.chk?'<br><span class="late" title="مجموع فواتير هذا الزبون يختلف عن رصيده بالبيان">دقق الرصيد</span>':''}</td><td>${i+1}</td>${C.map(c=>`<td${TXT.includes(c[0])?' class="wr"':''}><bdi>${esc(v(c,r))}</bdi></td>`).join('')}</tr>`}).join('')}</tbody>${C.some(c=>T[c[0]])?`<tfoot><tr><td></td><td></td>${C.map((c,i)=>`<td>${T[c[0]]||(i?'':'المجموع')}</td>`).join('')}</tr></tfoot>`:''}</table></div>`}
+const card=r=>`<details class="c" open><summary><b>${esc(r.ph)}</b><b>${cash?num(r.rest):mats(r.items)}</b><span>${sub(r.no&&'رقم '+r.no,r.area,r.rep)}</span>${state(late(r))}${nb(r)}${nl(r)}</summary><div class="d"><dl class="f">${picked().map(c=>`<div><dt>${c[1]}</dt><dd>${esc(c[2](r)||'—')}</dd></div>`).join('')}</dl>${warn([r])}${acts([r],true)}</div></details>`;
+const phCard=l=>{l.sort(ORD.due);return `<details class="c"><summary><b>${esc(l[0].ph)}</b><b>${cash?num(sum(l)):invs(l.length)}</b><span>${sub(l[0].area,cash&&invs(l.length))}</span>${state(late(l[0]))}</summary><div class="d"><dl>${l.map(r=>`<dt><button class="lk" data-inv="${refs.push(r)-1}">${esc(r.no?'فاتورة '+r.no:'فتح الفاتورة')}</button><br>${esc(r.proj||'')}</dt><dd>${cash?iqd(r.rest)+'<br>':''}${state(late(r))}</dd>`).join('')}${l[0].bal!=null&&S.cols.includes('bal')?`<dt>الرصيد النهائي</dt><dd>${iqd(l[0].bal)}</dd>`:''}${l[0].lp&&S.cols.includes('last')?`<dt>آخر دفعة وتاريخها</dt><dd>${iqd(l[0].lp)}، ${dt(l[0].lpd)}</dd>`:''}</dl>${warn(l)}${acts(l)}</div></details>`};
 function mkAges(){const p=[...S.p].sort((a,b)=>a-b),n=p.length;const o=[['x','أكثر من '+p[n-1]+' يوم',l=>l>p[n-1]]];
   for(let i=n-1;i>0;i--)o.push(['p'+i,(p[i-1]+1)+' إلى '+p[i]+' يوم',l=>l>p[i-1]&&l<=p[i]]);
   o.push(['p0','لحد '+p[0]+' يوم',l=>l>=0&&l<=p[0]]);if(S.mode==='all')o.push(['f','ما وصل موعدها',l=>l<0]);return o}
@@ -308,17 +313,18 @@ function draw(){
   S.p.forEach((v,i)=>{if(document.activeElement!==$('p'+i))$('p'+i).value=v});
   $('cols').querySelectorAll('input').forEach(e=>e.checked=S.cols.includes(e.value));
   accList(all);
+  if(!cash&&S.sort==='big')$('sort').value=S.sort='bay';
   const b=base(),f=S.age?ages.find(a=>a[0]===S.age)[2]:()=>true,l=b.filter(r=>f(late(r)));
-  $('late').textContent=num(sum(b));$('nph').textContent=b.length?phs(byAcc(b).length)+'، '+invs(b.length):'ولا صيدلية';
-  const s=ages.map(a=>sum(b.filter(r=>a[2](late(r))))),mx=Math.max(...s,1);
-  $('ages').innerHTML=ages.map((a,i)=>`<button data-age="${a[0]}" aria-pressed="${S.age===a[0]}" class="${a[0]==='f'?'up':''}"><span>${a[1]}</span><i><u style="width:${Math.max(0,s[i])/mx*100}%"></u></i><span>${short(s[i])}</span></button>`).join('');
+  $('late').textContent=cash?num(sum(b)):b.length;$('late-u').textContent=cash?'د.ع':b.length%100>=3&&b.length%100<=10?'فواتير':'فاتورة';$('late-t').textContent=cash?'المتبقي':'الفواتير';$('nph').textContent=b.length?phs(byAcc(b).length)+(cash?'، '+invs(b.length):''):'ولا صيدلية';
+  const wt=l=>cash?sum(l):l.length,s=ages.map(a=>wt(b.filter(r=>a[2](late(r))))),mx=Math.max(...s,1);
+  $('ages').innerHTML=ages.map((a,i)=>`<button data-age="${a[0]}" aria-pressed="${S.age===a[0]}" class="${a[0]==='f'?'up':''}"><span>${a[1]}</span><i><u style="width:${Math.max(0,s[i])/mx*100}%"></u></i><span>${cash?short(s[i]):s[i]}</span></button>`).join('');
   document.querySelectorAll('[data-v]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===S.v));
-  $('res').textContent=l.length?`${invs(l.length)} بمبلغ ${iqd(sum(l))}`:'';
+  $('res').textContent=l.length?invs(l.length)+(cash?' بمبلغ '+iqd(sum(l)):''):'';
   cur=l;$('rep-act').hidden=!l.length;
   $('clr').hidden=Object.keys(S0).every(k=>S[k]===S0[k]);
   $('go').textContent='متابعة'+(all.length?'، '+invs(b.length):'');$('chosen').textContent=[...(S.nt?[]:[(S.from?'من '+dt(dn(S.from))+' ':'')+'لحد '+dt(upto())]),...chosen()].join('، ');
   let h,n=0;
-  if(S.v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>sum(b)-sum(a)),m=g.length?Math.max(sum(g[0]),1):1;h=g.map(x=>`<button class="ar" data-area="${esc(x[0].area||NONE)}"><b>${esc(x[0].area||'بدون منطقة')}</b><b>${num(sum(x))}</b><i><u style="width:${Math.max(0,sum(x))/m*100}%"></u></i><span>${phs(byAcc(x).length)}، ${invs(x.length)}</span></button>`)}
+  if(S.v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>wt(b)-wt(a)),m=g.length?Math.max(wt(g[0]),1):1;h=g.map(x=>`<button class="ar" data-area="${esc(x[0].area||NONE)}"><b>${esc(x[0].area||'بدون منطقة')}</b><b>${cash?num(sum(x)):invs(x.length)}</b><i><u style="width:${Math.max(0,wt(x))/m*100}%"></u></i><span>${phs(byAcc(x).length)}${cash?'، '+invs(x.length):''}</span></button>`)}
   else if(S.v==='ph'){const g=byAcc(l);g.forEach(x=>x.sort(ORD.due));g.sort((a,b)=>S.sort==='big'?sum(b)-sum(a):ORD[S.sort](a[0],b[0]));n=g.length;h=g.slice(0,shown).map(phCard)}
   else{n=l.length;let c=0;const o=[...l].sort(ORD[S.sort]);o.forEach(r=>r.cum=c+=r.rest);h=!n?[]:wide.matches?[grid(o.slice(0,shown),l)]:o.slice(0,shown).map(card)}
   $('list').innerHTML=h.length?h.join(''):'<p class="no">ماكو فواتير بهاي الخيارات.</p>';
@@ -390,27 +396,27 @@ async function out(blob,name,send){
   toast(send?'هذا المتصفح ما يدعم الإرسال، فانحفظ الملف وتكدر ترسله من التنزيلات':'انحفظ الملف بالتنزيلات')}
 function report(l,v){
   const acc=v==='acc',one=byAcc(l).length===1,who=one?l[0].ph:'',notes=[chosen(acc).join('، ')],
-    info=[one&&['المنطقة',sub1(l[0].area,l[0].street)],S.from&&['من تاريخ',dt(dn(S.from))],['إلى تاريخ',dt(upto())],['نوع الكشف',S.mode==='all'?'الفواتير غير المدفوعة':'الفواتير المستحقة'],!one&&['الحسابات',phs(byAcc(l).length)],['عدد الفواتير',invs(l.length)],['المتبقي',iqd(sum(l))]].filter(Boolean);
-  if(!acc)info.push(...ages.map(a=>[a[1],num(sum(l.filter(r=>a[2](late(r)))))]).filter(a=>a[1]!=='0'));
+    info=[one&&['المنطقة',sub1(l[0].area,l[0].street)],S.from&&['من تاريخ',dt(dn(S.from))],['إلى تاريخ',dt(upto())],['نوع الكشف',S.mode==='all'?'الفواتير غير المدفوعة':'الفواتير المستحقة'],!one&&['الحسابات',phs(byAcc(l).length)],['عدد الفواتير',invs(l.length)],cash&&['المتبقي',iqd(sum(l))]].filter(Boolean),no=a=>a.filter(x=>x!==null),mny=x=>cash?x:null;
+  if(!acc)info.push(...ages.map(a=>{const x=l.filter(r=>a[2](late(r)));return [a[1],cash?num(sum(x)):x.length?invs(x.length):'0']}).filter(a=>a[1]!=='0'));
   if(v==='ph'){const g=byAcc(l).map(x=>[...x].sort(ORD.due));g.sort((a,b)=>S.sort==='big'?sum(b)-sum(a):ORD[S.sort](a[0],b[0]));
-    return mkPdf({title:'كشف الفواتير المستحقة، إجمالي',who,info,notes,cols:['ت','الحساب','المنطقة','الشارع','عدد الفواتير','المتبقي','عمر أقدم فاتورة','الرصيد النهائي'],
-      rows:g.map((x,i)=>[i+1,x[0].ph,x[0].area,x[0].street,x.length,num(sum(x)),days(Math.max(0,upto()-x[0].date)),x[0].bal==null?'':num(x[0].bal)]),foot:['','المجموع','','',l.length,num(sum(l)),'','']})}
-  if(v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>sum(b)-sum(a));
-    return mkPdf({title:'كشف الفواتير المستحقة حسب المناطق',who,info,notes,cols:['ت','المنطقة','عدد الصيدليات','عدد الفواتير','المتبقي'],rows:g.map((x,i)=>[i+1,x[0].area||'بدون منطقة',byAcc(x).length,x.length,num(sum(x))]),foot:['','المجموع',byAcc(l).length,l.length,num(sum(l))]})}
+    return mkPdf({title:'كشف الفواتير المستحقة، إجمالي',who,info,notes,cols:no(['ت','الحساب','المنطقة','الشارع','عدد الفواتير',mny('المتبقي'),'عمر أقدم فاتورة',mny('الرصيد النهائي')]),
+      rows:g.map((x,i)=>no([i+1,x[0].ph,x[0].area??'',x[0].street??'',x.length,mny(num(sum(x))),days(Math.max(0,upto()-x[0].date)),mny(x[0].bal==null?'':num(x[0].bal))])),foot:no(['','المجموع','','',l.length,mny(num(sum(l))),'',mny('')])})}
+  if(v==='ar'){const g=groups(l,r=>r.area||'').sort((a,b)=>cash?sum(b)-sum(a):b.length-a.length);
+    return mkPdf({title:'كشف الفواتير المستحقة حسب المناطق',who,info,notes,cols:no(['ت','المنطقة','عدد الصيدليات','عدد الفواتير',mny('المتبقي')]),rows:g.map((x,i)=>no([i+1,x[0].area||'بدون منطقة',byAcc(x).length,x.length,mny(num(sum(x)))])),foot:no(['','المجموع',byAcc(l).length,l.length,mny(num(sum(l)))])})}
   const o=[...l].sort(ORD[acc?'date':S.sort]);let c=0;o.forEach(r=>r.cum=c+=r.rest);
-  const k=acc?['kind','no','date','total','ret','paid','rest','age','cum']:S.cols,C=fields(k.length?k:['ph','rest']);
+  const k=acc?['kind','no','date','total','ret','paid','rest','age','cum']:S.cols,C=(f=>f.length?f:fields(['ph',cash?'rest':'no']))(fields(k));
   const T=totals(o);
-  return mkPdf({all:!acc,title:acc?'كشف حساب الفواتير':'كشف الفواتير المستحقة',who,info,notes,cols:['ت',...C.map(x=>x[1])],rows:o.map((r,i)=>[i+1,...C.map(x=>x[2](r)??'')]),foot:['',...C.map((x,i)=>T[x[0]]||(i?'':'المجموع'))]})}
+  return mkPdf({all:!acc,title:acc?'كشف حساب الفواتير':'كشف الفواتير المستحقة',who,info,notes,cols:['ت',...C.map(x=>x[1])],rows:o.map((r,i)=>[i+1,...C.map(x=>x[2](r)??'')]),foot:C.some(x=>T[x[0]])?['',...C.map((x,i)=>T[x[0]]||(i?'':'المجموع'))]:undefined})}
 const sub1=(...a)=>a.filter(Boolean).join('، ');
 // مواد الفاتورة lines: [{name,unit,qty,bonus,price,total,exp,batch,proj,note}]، البونص سطر مستقل قيمته صفر. وextra: {pay,price_type,rate,reverse_no,disc,disc_pct}
 let fetchLines=async r=>({lines:r.lines,extra:r.extra}),open1=null;
 const q3=n=>(+n).toLocaleString('en-US',{maximumFractionDigits:3}),ym=e=>{const m=/^(\d+)\/(\d{4})$/.exec(e||'');return m?m[2]+'/'+m[1].padStart(2,'0'):e||''};
 const invT=r=>(r.kind===2?'مردود مبيع':'فاتورة مبيع')+(r.no?' '+r.no:'');
 const LC=[['م',(x,i)=>i+1],['اسم المادة',x=>x.name],['رقم الوجبة',x=>x.batch],['المشروع',x=>x.proj],['الكمية',x=>q3(x.qty)],['الوحدة',x=>x.unit],['الصلاحية',x=>ym(x.exp)],['السعر',x=>x.bonus?'بونص':q3(x.price)],['القيمة',x=>x.bonus?'0':num(x.total)],['ملاحظات',x=>x.note]];
-const lineCols=l=>LC.filter(([,f])=>l.some((x,i)=>f(x,i)));
+const lineCols=l=>LC.filter(([t,f])=>(cash||t!=='السعر'&&t!=='القيمة')&&l.some((x,i)=>f(x,i)));
 const lineFoot=(C,l)=>C.map(([t])=>t==='اسم المادة'?'المجموع':t==='الكمية'?q3(l.reduce((a,x)=>a+x.qty,0)):t==='القيمة'?num(l.reduce((a,x)=>a+x.total,0)):'');
-const invHead=(r,x)=>[['نوع الفاتورة',r.kind===2?'مردود مبيع':'مبيع'],['الرقم المتسلسل',r.no],['اسم الحساب',r.ph],['التاريخ',dt(r.date)],['الدفع',x.pay],['أسعار المواد',x.price_type],['العملة',r.cur],['المشروع',r.proj],['الاستحقاق',dt(r.due)],['المندوب',r.rep],['الفاتورة المعاكسة',x.reverse_no||''],['ملاحظة',r.memo]].filter(a=>a[1]);
-const sums=()=>{const {r,l,x}=open1,t=l.reduce((a,y)=>a+y.total,0),sg=r.kind===2?-1:1,all=Math.abs(r.total),d=t-all,o=[];
+const invHead=(r,x)=>[['نوع الفاتورة',r.kind===2?'مردود مبيع':'مبيع'],['الرقم المتسلسل',r.no],['اسم الحساب',r.ph],['التاريخ',dt(r.date)],['الدفع',x.pay],['أسعار المواد',cash&&x.price_type],['العملة',r.cur],['المشروع',r.proj],['الاستحقاق',dt(r.due)],['المندوب',r.rep],['الفاتورة المعاكسة',x.reverse_no||''],['ملاحظة',r.memo]].filter(a=>a[1]);
+const sums=()=>{if(!cash)return [];const {r,l,x}=open1,t=l.reduce((a,y)=>a+y.total,0),sg=r.kind===2?-1:1,all=Math.abs(r.total),d=t-all,o=[];
   if(Math.abs(d)>=.01)o.push(['مجموع المواد',iqd(t)],[d<0?'إضافات':x.disc_pct?'حسم بنسبة '+q3(x.disc)+'%':'حسم',iqd(Math.abs(d))]);
   o.push(['الصافي للدفع',iqd(all)]);if(r.ret)o.push(['المردود',iqd(sg*r.ret)]);if(r.paid)o.push(['المدفوع',iqd(sg*r.paid)]);if(r.ret||r.paid)o.push(['المتبقي',iqd(sg*r.rest)]);return o};
 async function openInv(r){const e=$('inv'),me=open1={r,l:null,x:{}};
@@ -420,14 +426,14 @@ async function openInv(r){const e=$('inv'),me=open1={r,l:null,x:{}};
   const l=me.l;if(!l.length){show('<p class="no">مواد هاي الفاتورة بعدها ما وصلت من البيان.</p>');return}
   const C=lineCols(l);
   show((wide.matches?`<div class="tw"><table><thead><tr>${C.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${l.map((x,i)=>`<tr>${C.map(c=>`<td${['اسم المادة','المشروع','ملاحظات'].includes(c[0])?' class="wr"':''}><bdi>${esc(c[1](x,i)??'')}</bdi></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${lineFoot(C,l).map(t=>`<td>${t}</td>`).join('')}</tr></tfoot></table></div>`
-    :`<ul class="it">${l.map(x=>`<li><b>${esc(x.name)}</b><b>${x.bonus?'بونص':num(x.total)}</b><span>${esc(sub1((x.bonus?'بونص ':'')+q3(x.qty)+(x.unit?' '+x.unit:'')+(x.bonus?'':' × '+q3(x.price)),x.exp?'الصلاحية '+ym(x.exp):'',x.batch?'الوجبة '+x.batch:'',x.proj,x.note))}</span></li>`).join('')}</ul>`)
+    :`<ul class="it">${l.map(x=>`<li><b>${esc(x.name)}</b><b>${x.bonus?'بونص':cash?num(x.total):q3(x.qty)+(x.unit?' '+esc(x.unit):'')}</b><span>${esc(sub1((cash||x.bonus)&&(x.bonus?'بونص ':'')+q3(x.qty)+(x.unit?' '+x.unit:'')+(x.bonus?'':' × '+q3(x.price)),x.exp?'الصلاحية '+ym(x.exp):'',x.batch?'الوجبة '+x.batch:'',x.proj,x.note))}</span></li>`).join('')}</ul>`)
     +`<div class="d tot"><dl>${sums().map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="act"><button class="wa" data-ipdf="send">إرسال الفاتورة PDF</button><button data-ipdf="save">حفظ الفاتورة PDF</button></div></div>`)}
 function invPdf(){const {r,l,x}=open1,C=lineCols(l),h=invHead(r,x).slice(1).filter(a=>!['الرقم المتسلسل','اسم الحساب'].includes(a[0])),m=h.filter(a=>a[0]==='ملاحظة');
   return mkPdf({title:invT(r),who:r.ph,info:h.filter(a=>a[0]!=='ملاحظة'),notes:m.map(a=>a.join(': ')),cols:C.map(c=>c[0]),rows:l.map((y,i)=>C.map(c=>c[1](y,i)??'')),foot:lineFoot(C,l),totals:sums()})}
 $('inv').addEventListener('click',e=>{if(e.target===$('inv'))$('inv').close()});
 $('inv').addEventListener('close',()=>{open1=null;$('inv').innerHTML=''});
 const set=o=>{Object.assign(S,o);shown=100;draw()};
-$('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck${/^n\d/.test(c[0])?' nr':''}"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
+$('cols').insertAdjacentHTML('beforeend',COL.map(c=>`<label class="ck${/^n\d/.test(c[0])?' nr':''}${MNY.includes(c[0])?' mny':''}"><input type="checkbox" value="${c[0]}" id="c-${c[0]}">${c[1]}</label>`).join(''));
 for(const k of ['q','from',...Object.keys(SEL),'sort','term'])$(k).addEventListener('input',e=>set({[k]:e.target.value,...(k==='proj'&&e.target.value?{xproj:[]}:{})}));
 // الاستثناء عكس اختيار مشروع واحد، فواحد منهم يلغي الثاني
 $('xl').addEventListener('change',()=>set({proj:'',xproj:[...$('xl').querySelectorAll('input:checked')].map(e=>e.value)}));
@@ -470,16 +476,16 @@ async function auth(type,body){const r=await fetch(API+'/auth/v1/token?grant_typ
 async function get(path){if(Date.now()>ses.t)await auth('refresh_token',{refresh_token:ses.r});
   const r=await fetch(API+'/rest/v1/'+path,{headers:{apikey:KEY,Authorization:'Bearer '+ses.a}});if(!r.ok){const e=Error('get');e.status=r.status;throw e}return r.json()}
 function gate(on){$('login').hidden=!on;$('app').hidden=on}
-function leave(msg){keep(null);rows=null;stamp='';$('inv').close();$('aq').value='';asRep('');stopNotes();set({...FIL});view(false);gate(true);$('err').textContent=msg||''}
+function leave(msg){keep(null);rows=null;stamp='';$('inv').close();$('aq').value='';asRep('');asCash(true);stopNotes();set({...FIL});view(false);gate(true);$('err').textContent=msg||''}
 const LIST='id,kind,invoice_no,doc_no,order_no,customer_id,customer,area,street,path,owner,note2,note3,note4,phone,rep_id,rep,project,items,qty,balance,last_pay,last_pay_date,memo,currency,total,paid,returned,remaining,inv_date,due_date,needs_check';
 fetchLines=async r=>(await get('invoices?select=lines,extra&id=eq.'+r.id))[0];
 const n1=v=>v==null?null:+v;
 async function load(){try{
-    const me=(await get('app_users?select=user_id,name,role'))[0];
+    const me=(await get('app_users?select=user_id,name,role'))[0],pm=me?.role==='rep'?await rpc('/rest/v1/rpc/my_perms'):null;
     const all=[];for(let i=0;;i+=1000){const p=await get('invoices?select='+LIST+'&order=id&limit=1000&offset='+i);all.push(...p);if(p.length<1000)break}
     const st=(await get('sync_state?select=updated_at'))[0];
     // تحديد الفواتير من السيرفر نفسه (RLS). هنا نرتب الواجهة بس
-    asRep(me?.role==='rep'?me.name:'');if(myRep)Object.assign(S,{from:'',to:'',rep:'',proj:'',xproj:[],n2:'',n3:'',n4:'',cols:S.cols.filter(c=>!/^n[2-4]/.test(c))});
+    asRep(me?.role==='rep'?me.name:'');asCash(!pm?.hide?.includes('money'));if(!cash)Object.assign(S,{debit:false,credit:false});if(myRep)Object.assign(S,{from:'',to:'',rep:'',proj:'',xproj:[],n2:'',n3:'',n4:'',cols:S.cols.filter(c=>!/^n[2-4]/.test(c))});
     // مثل البيان: الزبون اللي رصيده صفر ما يطلع بالكشف
     rows=all.filter(r=>r.balance==null||+r.balance!==0).map(r=>({id:r.id,kind:r.kind,no:r.invoice_no,doc:r.doc_no,ord:r.order_no,cid:r.customer_id,ph:r.customer,area:r.area,street:r.street,path:r.path,owner:r.owner,n2:r.note2,n3:r.note3,n4:r.note4,tel:r.phone,repId:r.rep_id,rep:r.rep,proj:r.project,items:n1(r.items),qty:n1(r.qty),bal:n1(r.balance),lp:n1(r.last_pay),lpd:dn(r.last_pay_date),memo:r.memo,cur:r.currency,total:+r.total,paid:+r.paid,ret:+r.returned,rest:+r.remaining,date:dn(r.inv_date),due:dn(r.due_date),chk:r.needs_check}));
     stamp=st?'آخر تحديث من البيان: '+new Date(st.updated_at).toLocaleString('ar-IQ',{dateStyle:'medium',timeStyle:'short'}):'بعدها ما وصلت فواتير من البيان.';
