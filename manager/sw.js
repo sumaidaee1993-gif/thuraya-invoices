@@ -1,5 +1,5 @@
 // يحفظ شكل التطبيق بس حتى يفتح فوراً. الفواتير ما تمر من هنا أبداً. الرقم يتغير ويه كل بناء، فتنزل النسخة الجديدة كاملة
-const C = 'mgr-0d08a6a24c', F = ['./', 'manifest.webmanifest', 'logo.png', 'logo-dark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'plex-400.woff2', 'plex-500.woff2', 'plex-700.woff2'];
+const C = 'mgr-d2c652fec1', F = ['./', 'manifest.webmanifest', 'logo.png', 'logo-dark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'plex-400.woff2', 'plex-500.woff2', 'plex-700.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' }))))); });
 // نمسح نسخ هذا التطبيق بس. الموقع القديم (shell-) والتطبيق الثاني يخزنون بنفس المكان وما إلنا علاقة بيهم
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mgr-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
