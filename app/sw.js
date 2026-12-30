@@ -1,7 +1,7 @@
 // يحفظ شكل التطبيق بس حتى يفتح فوراً. الفواتير ما تمر من هنا أبداً. الرقم يتغير ويه كل بناء، فتنزل النسخة الجديدة كاملة
-const C = 'app-e3ea4a4bda', F = ['./', 'manifest.webmanifest', 'logo.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'plex-400.woff2', 'plex-500.woff2', 'plex-700.woff2'];
+const C = 'app-b5aa4d0b3e', F = ['./', 'manifest.webmanifest', 'logo.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'plex-400.woff2', 'plex-500.woff2', 'plex-700.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' }))))); });
-// نمسح نسخ هذا التطبيق بس. نسخة الموقع القديم (shell-) بنفس المكان وما إلنا علاقة بيها
+// نمسح نسخ هذا التطبيق بس. الموقع القديم (shell-) والتطبيق الثاني يخزنون بنفس المكان وما إلنا علاقة بيهم
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('app-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => { const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(caches.open(C).then(c => c.match(r.mode === 'navigate' ? './' : r, { ignoreSearch: true })).then(x => x || fetch(r))); });
